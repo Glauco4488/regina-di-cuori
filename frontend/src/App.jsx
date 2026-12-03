@@ -72,7 +72,8 @@ export default function App() {
   const [dots, setDots] = useState(".");
   const [error, setError] = useState(null);
   const [dims, setDims] = useState({ w: 0, h: 0 });
-  const [isListening, setIsListening] = useState(false);
+  const [isListening, setIsListening] = useState(false); // riconoscimento effettivamente attivo
+  const [micOn, setMicOn] = useState(false);             // il suddito ha acceso il microfono
   const [micSupported, setMicSupported] = useState(true);
 
   const frameRef = useRef(null);
@@ -83,11 +84,38 @@ export default function App() {
   const recognitionRef = useRef(null);
   const revealIntervalRef = useRef(null);
   const revealTargetRef = useRef(null);
+  // Microfono
+  const micOnRef = useRef(false);          // intenzione del suddito: microfono acceso
+  const committedRef = useRef("");         // testo già acquisito nelle sessioni precedenti
+  const sessionTextRef = useRef("");       // testo definitivo della sessione in corso
+  const autoSendTimerRef = useRef(null);   // invio automatico dopo il silenzio
+  const idleTimerRef = useRef(null);       // spegnimento dopo un minuto senza parlare
+  const resumeTimerRef = useRef(null);     // riascolto quando la Regina ha finito di parlare
+  const restartTimesRef = useRef([]);      // protezione contro i riavvii a raffica
+  const busyRef = useRef(false);           // attesa della risposta o Regina che parla
+  const finishedRef = useRef(false);
+  const sendRef = useRef(null);
   const ff = "Georgia, 'Palatino Linotype', Palatino, serif";
+
+  // Su Android l'ascolto continuo ripete le frasi: lì si ascolta una frase alla volta
+  const IS_ANDROID = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+  const SILENCE_MS = 1800;    // pausa dopo la quale la frase parte da sola
+  const IDLE_MS = 60000;      // un minuto senza parlare: il microfono si spegne
 
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     setMicSupported(!!SR);
+  }, []);
+
+  useEffect(() => { finishedRef.current = finished; }, [finished]);
+
+  // Alla chiusura della pagina: microfono spento e timer azzerati
+  useEffect(() => () => {
+    micOnRef.current = false;
+    clearTimeout(autoSendTimerRef.current);
+    clearTimeout(idleTimerRef.current);
+    clearTimeout(resumeTimerRef.current);
+    try { recognitionRef.current?.abort(); } catch(e) {}
   }, []);
 
   useEffect(() => {
@@ -209,12 +237,168 @@ export default function App() {
     return await res.json();
   };
 
+  // ── Microfono ───────────────────────────────────────────────────────────
+  const joinText = (...parts) => parts.map(p => (p || "").trim()).filter(Boolean).join(" ");
+
+  const clearMicTimers = () => {
+    clearTimeout(autoSendTimerRef.current); autoSendTimerRef.current = null;
+    clearTimeout(idleTimerRef.current); idleTimerRef.current = null;
+  };
+
+  const armIdleTimer = () => {
+    clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = setTimeout(() => turnMicOff(), IDLE_MS);
+  };
+
+  // Ferma il riconoscimento senza spegnere l'intenzione del suddito (pausa)
+  const pauseRecognition = () => {
+    clearMicTimers();
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) { try { rec.abort(); } catch(e) {} }
+    setIsListening(false);
+  };
+
+  const turnMicOff = () => {
+    micOnRef.current = false;
+    setMicOn(false);
+    clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null;
+    pauseRecognition();
+  };
+
+  const startRecognition = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || !micOnRef.current || busyRef.current || finishedRef.current) return;
+    if (recognitionRef.current) return; // già in ascolto
+
+    // Protezione: troppi riavvii in pochi secondi = qualcosa non va, si spegne
+    const now = Date.now();
+    restartTimesRef.current = [...restartTimesRef.current.filter(t => now - t < 5000), now];
+    if (restartTimesRef.current.length > 8) {
+      turnMicOff();
+      setError("Il microfono si è fermato: riprova a toccarlo.");
+      return;
+    }
+
+    const recognition = new SR();
+    recognition.lang = "it-IT";
+    recognition.continuous = !IS_ANDROID;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    sessionTextRef.current = "";
+
+    recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      // Si ricostruisce il testo da zero a ogni evento: niente accumuli
+      const finals = [];
+      let interim = "";
+      for (let i = 0; i < event.results.length; i++) {
+        const t = event.results[i][0].transcript.trim();
+        if (!t) continue;
+        if (event.results[i].isFinal) finals.push(t);
+        else interim = t;
+      }
+      // Android a volte rimanda la frase intera allungata ("ciao", "ciao come stai"):
+      // si tiene solo la versione più lunga, e i doppioni identici si scartano
+      const collapsed = [];
+      for (const t of finals) {
+        const last = collapsed[collapsed.length - 1];
+        if (last && t.toLowerCase().startsWith(last.toLowerCase())) collapsed[collapsed.length - 1] = t;
+        else if (last && last.toLowerCase().startsWith(t.toLowerCase())) continue;
+        else collapsed.push(t);
+      }
+      sessionTextRef.current = collapsed.join(" ");
+      setInput(joinText(committedRef.current, sessionTextRef.current, interim));
+
+      armIdleTimer();
+      clearTimeout(autoSendTimerRef.current);
+      if (!interim && joinText(committedRef.current, sessionTextRef.current)) {
+        autoSendTimerRef.current = setTimeout(() => {
+          const text = joinText(committedRef.current, sessionTextRef.current);
+          if (text) sendRef.current?.(text);
+        }, SILENCE_MS);
+      }
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        turnMicOff();
+        setError("Il permesso per il microfono è stato negato.");
+      } else if (event.error === "network") {
+        turnMicOff();
+        setError("Il riconoscimento vocale non è raggiungibile: controlla la connessione.");
+      }
+      // "no-speech" e "aborted": ci pensa onend a riprendere l'ascolto
+    };
+
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return; // sessione chiusa da noi
+      recognitionRef.current = null;
+      setIsListening(false);
+      // Il testo della sessione appena chiusa diventa definitivo, senza ripetere la coda
+      const s = sessionTextRef.current;
+      if (s && !committedRef.current.toLowerCase().endsWith(s.toLowerCase())) {
+        committedRef.current = joinText(committedRef.current, s);
+      }
+      sessionTextRef.current = "";
+      if (micOnRef.current && !busyRef.current && !finishedRef.current) {
+        setTimeout(() => startRecognition(), 250);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    setIsListening(true);
+    armIdleTimer();
+    try { recognition.start(); }
+    catch(e) { recognitionRef.current = null; setIsListening(false); }
+  };
+
+  const toggleListening = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { setMicSupported(false); return; }
+    if (micOnRef.current) { turnMicOff(); return; }
+
+    // Se la Regina sta ancora parlando, il suddito la interrompe
+    clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null;
+    stopAudio();
+    finishActiveReveal();
+    unlockAudio();
+    setError(null);
+    committedRef.current = input.trim();
+    restartTimesRef.current = [];
+    micOnRef.current = true;
+    setMicOn(true);
+    if (!loading) busyRef.current = false;
+    startRecognition();
+  };
+
+  // Mentre la Regina risponde e parla il microfono è in pausa; poi riprende da solo
+  const beginBusy = () => {
+    busyRef.current = true;
+    clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null;
+    pauseRecognition();
+  };
+
+  const resumeAfter = (durationMs) => {
+    clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = setTimeout(() => {
+      busyRef.current = false;
+      resumeTimerRef.current = null;
+      if (micOnRef.current && !finishedRef.current) {
+        committedRef.current = "";
+        startRecognition();
+      }
+    }, durationMs + 400);
+  };
+
+  // ── Udienza ─────────────────────────────────────────────────────────────
   const startAudience = async () => {
     unlockAudio();
+    beginBusy();
     setError(null); setStarted(true); setLoading(true); setMessages([]); setFinished(false);
     const initialHistory = [{ role:"user", content:"Presentati e inizia l'udienza." }];
+    let durationMs = 0;
     try {
-      // Chiamate parallele: chat + audio insieme
       const data = await callBackend(initialHistory);
       if (!data.reply) {
         setError("Errore: nessuna risposta dalla Regina");
@@ -226,87 +410,55 @@ export default function App() {
         { role:"assistant", content:data.reply, displayContent:"" },
       ]);
       playBuffer(buffer);
-      const durationMs = buffer ? buffer.duration * 1000 : Math.max(1500, data.reply.length * 45);
+      durationMs = buffer ? buffer.duration * 1000 : Math.max(1500, data.reply.length * 45);
       revealText(1, data.reply, durationMs);
     } catch(e) { setError(e.message); setStarted(false); }
-    finally { setLoading(false); setTimeout(() => inputRef.current?.focus(), 150); }
+    finally {
+      setLoading(false);
+      resumeAfter(durationMs);
+      setTimeout(() => inputRef.current?.focus(), 150);
+    }
   };
 
-  const sendMessage = async () => {
-    if (!input.trim() || loading || finished) return;
-    stopListening();
+  const sendMessage = async (textOverride) => {
+    const text = (typeof textOverride === "string" ? textOverride : input).trim();
+    if (!text || loading || finishedRef.current) return;
+    beginBusy();
+    committedRef.current = "";
+    sessionTextRef.current = "";
     finishActiveReveal();
     unlockAudio();
     setError(null);
-    const userMsg = { role:"user", content:input.trim() };
+    const userMsg = { role:"user", content:text };
     const historyForBackend = [...messages.filter(m => !m.hidden), userMsg]
       .map(({ role, content }) => ({ role, content }));
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput(""); setLoading(true);
+    let durationMs = 0;
     try {
-      // Chat e audio in parallelo
       const data = await callBackend(historyForBackend);
       const buffer = await fetchAudio(data.reply);
       const assistantIndex = newMessages.length;
       setMessages([...newMessages, { role:"assistant", content:data.reply, displayContent:"" }]);
       playBuffer(buffer);
-      const durationMs = buffer ? buffer.duration * 1000 : Math.max(1500, data.reply.length * 45);
+      durationMs = buffer ? buffer.duration * 1000 : Math.max(1500, data.reply.length * 45);
       revealText(assistantIndex, data.reply, durationMs);
-      if (data.isFinale) setFinished(true);
+      if (data.isFinale) {
+        finishedRef.current = true;
+        setFinished(true);
+        turnMicOff();
+      }
     } catch(e) { setError(e.message); }
-    finally { setLoading(false); setTimeout(() => inputRef.current?.focus(), 150); }
+    finally {
+      setLoading(false);
+      resumeAfter(durationMs);
+      setTimeout(() => inputRef.current?.focus(), 150);
+    }
   };
+  sendRef.current = sendMessage;
 
   const handleKey = (e) => { if (e.key==="Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
-
-  const stopListening = () => {
-    if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch(e) {}
-    }
-    setIsListening(false);
-  };
-
-  const toggleListening = () => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { setMicSupported(false); return; }
-
-    if (isListening) { stopListening(); return; }
-
-    stopAudio(); // non ascoltare mentre la Regina sta ancora parlando
-    unlockAudio();
-
-    const recognition = new SR();
-    recognition.lang = "it-IT";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    let finalTranscript = "";
-
-    recognition.onresult = (event) => {
-      let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) finalTranscript += transcript;
-        else interim += transcript;
-      }
-      setInput((finalTranscript + interim).trim());
-    };
-
-    recognition.onerror = (event) => {
-      console.error("Errore riconoscimento vocale:", event.error);
-      setIsListening(false);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      recognitionRef.current = null;
-    };
-
-    recognitionRef.current = recognition;
-    setIsListening(true);
-    recognition.start();
-  };
 
   const saveDialog = () => {
     const visible = messages.filter(m => !m.hidden);
@@ -320,6 +472,10 @@ export default function App() {
   };
 
   const resetDialog = () => {
+    turnMicOff();
+    busyRef.current = false;
+    finishedRef.current = false;
+    committedRef.current = "";
     stopAudio();
     if (revealIntervalRef.current) { clearInterval(revealIntervalRef.current); revealIntervalRef.current = null; }
     revealTargetRef.current = null;
@@ -476,19 +632,20 @@ export default function App() {
 
         {started && !finished && (
           <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(20px,4vw,36px)", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
-            <textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? "Sto ascoltando…" : "Osa parlare alla Regina…"} rows={3}
-              style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: isListening ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
+            <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); if (micOnRef.current) { committedRef.current = e.target.value; sessionTextRef.current = ""; } }} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? "Ti ascolto… quando taci, la frase parte da sola" : (micOn ? "Attendi che la Regina finisca…" : "Osa parlare alla Regina…")} rows={3}
+              style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
               onBlur={e => e.target.style.borderColor="#8B1A1A"}
             />
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
               {micSupported && (
-                <button onClick={toggleListening} disabled={loading} title={isListening ? "Ferma ascolto" : "Parla al microfono"}
-                  style={{ background: isListening ? "linear-gradient(135deg,#C0392B,#8B1A1A)" : "rgba(80,20,20,0.5)", border:"1px solid #D4AF37", borderRadius:4, color:"#D4AF37", fontSize:"clamp(15px,3.5vw,18px)", padding:"clamp(8px,1.8vw,10px) clamp(12px,2.5vw,16px)", cursor: loading?"not-allowed":"pointer", fontFamily:ff, boxShadow: isListening ? "0 0 14px rgba(192,57,43,0.7)" : "none", animation: isListening ? "pulseMic 1.2s ease-in-out infinite" : "none" }}>
-                  {isListening ? "⏺" : "🎙"}
+                <button onClick={toggleListening}
+                  title={!micOn ? "Parla al microfono" : (isListening ? "Ti ascolto: tocca per spegnere" : "La Regina sta parlando: tocca per spegnere")}
+                  style={{ background: micOn ? "linear-gradient(135deg,#C0392B,#8B1A1A)" : "rgba(80,20,20,0.5)", border:"1px solid #D4AF37", borderRadius:4, color:"#D4AF37", fontSize:"clamp(15px,3.5vw,18px)", padding:"clamp(8px,1.8vw,10px) clamp(12px,2.5vw,16px)", cursor:"pointer", fontFamily:ff, boxShadow: micOn ? "0 0 14px rgba(192,57,43,0.7)" : "none", animation: isListening ? "pulseMic 1.2s ease-in-out infinite" : "none", opacity: micOn && !isListening ? 0.75 : 1 }}>
+                  {micOn ? "⏺" : "🎙"}
                 </button>
               )}
-              <button onClick={sendMessage} disabled={loading||!input.trim()}
+              <button onClick={() => sendMessage()} disabled={loading||!input.trim()}
                 style={{ background:loading||!input.trim()?"rgba(80,20,20,0.5)":"linear-gradient(135deg,#8B1A1A,#C0392B)", border:"1px solid #D4AF37", borderRadius:4, color:loading||!input.trim()?"#6b3333":"#D4AF37", fontSize:"clamp(13px,3vw,15px)", fontWeight:"bold", padding:"clamp(8px,1.8vw,10px) clamp(14px,3vw,22px)", cursor:loading||!input.trim()?"not-allowed":"pointer", fontFamily:ff, whiteSpace:"nowrap" }}>
                 ♥ Parla
               </button>
