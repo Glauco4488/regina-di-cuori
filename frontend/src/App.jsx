@@ -673,7 +673,7 @@ export default function App() {
 
           {started && (
             <div style={{ display:"flex", justifyContent:"center", marginBottom:8, flexShrink:0 }}>
-              <video ref={avviaVideo} poster="/regina.png" autoPlay loop muted playsInline preload="auto" onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(100px, min(24vw, 24vh), 210px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
+              <video ref={avviaVideo} poster="/regina-attesa.jpg" autoPlay loop muted playsInline preload="auto" onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(100px, min(24vw, 24vh), 210px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
                 <source src="/regina.mp4" type="video/mp4"/>
               </video>
             </div>
@@ -703,7 +703,7 @@ export default function App() {
 
             {!started && !loading && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:"clamp(12px,2.5vw,20px)", padding:"clamp(4px,1vw,12px) 0" }}>
-                <video ref={avviaVideo} poster="/regina.png" autoPlay loop muted playsInline preload="auto" style={{ width:"clamp(260px,55vw,520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }}>
+                <video ref={avviaVideo} poster="/regina-attesa.jpg" autoPlay loop muted playsInline preload="auto" style={{ width:"clamp(260px,55vw,520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }}>
                   <source src="/regina.mp4" type="video/mp4"/>
                 </video>
                 {congedato && (
