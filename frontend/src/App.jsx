@@ -3,13 +3,27 @@ import { unisci, ricomponi, senzaRipetizioni } from "./voce";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3002";
 
-// Cornice lineare blu navy: due fili paralleli, senza fregi
-const NAVY = "#2B4170";
+// Cornice blu navy in rilievo: una fascia spessa illuminata dall'alto a sinistra
+// (chiara in alto e a sinistra, scura in basso e a destra), con un filo di luce
+// sul bordo esterno e un'ombra sul bordo interno, che la stacca dal fondo
 const VictorianFrame = ({ width, height }) => (
   <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height}
-    style={{ position:"absolute", top:0, left:0, pointerEvents:"none", zIndex:2 }}>
-    <rect x="3" y="3" width={width-6} height={height-6} rx="12" fill="none" stroke={NAVY} strokeWidth="3"/>
-    <rect x="10" y="10" width={width-20} height={height-20} rx="8" fill="none" stroke={NAVY} strokeWidth="1" opacity="0.8"/>
+    style={{ position:"absolute", top:0, left:0, pointerEvents:"none", zIndex:5 }}>
+    <defs>
+      <linearGradient id="navyRilievo" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={width} y2={height}>
+        <stop offset="0" stopColor="#5577B0"/>
+        <stop offset="0.35" stopColor="#2E4677"/>
+        <stop offset="0.7" stopColor="#1E3158"/>
+        <stop offset="1" stopColor="#0E1830"/>
+      </linearGradient>
+    </defs>
+    {/* fascia principale */}
+    <rect x="7" y="7" width={width-14} height={height-14} rx="12" fill="none" stroke="url(#navyRilievo)" strokeWidth="12"/>
+    {/* filo di luce sul bordo esterno */}
+    <rect x="1.5" y="1.5" width={width-3} height={height-3} rx="16" fill="none" stroke="#8FAAD8" strokeWidth="1" opacity="0.55"/>
+    {/* ombra e filo scuro sul bordo interno */}
+    <rect x="14.5" y="14.5" width={width-29} height={height-29} rx="7" fill="none" stroke="#000" strokeWidth="4" opacity="0.45"/>
+    <rect x="13.5" y="13.5" width={width-27} height={height-27} rx="8" fill="none" stroke="#0A1226" strokeWidth="1.2"/>
   </svg>
 );
 
@@ -963,7 +977,7 @@ export default function App() {
         </div>
 
         {started && !finished && (
-          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(20px,4vw,36px)", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
+          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(24px,4vw,36px) 26px", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
             <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); if (micOnRef.current) { committedRef.current = e.target.value; sessionTextRef.current = ""; } }} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? "Ti ascolto… quando hai finito tocca «Parla»" : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per continuare a parlare") : "Osa parlare alla Regina…")} rows={3}
               style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
@@ -987,7 +1001,7 @@ export default function App() {
 
 
         {started && finished && (
-          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(20px,4vw,36px)", background:"rgba(8,0,0,0.9)", display:"flex", justifyContent:"center", flexWrap:"wrap", gap:10, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
+          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(24px,4vw,36px) 26px", background:"rgba(8,0,0,0.9)", display:"flex", justifyContent:"center", flexWrap:"wrap", gap:10, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
             {(!smasch || smasch.errore) && (
               <button onClick={() => chiediSmascheramento()} style={{ background:"linear-gradient(135deg,#3a0a0a,#6b1a1a 50%,#3a0a0a)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:1, padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
                 🔍 Smascheramento
