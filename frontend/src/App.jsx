@@ -63,6 +63,20 @@ const CardSuitsBackground = () => (
   </div>
 );
 
+// Avvia un video decorativo: muto davvero (anche come attributo), e se il browser
+// blocca l'avvio automatico riparte al primo tocco sulla pagina
+const avviaVideo = (el) => {
+  if (!el) return;
+  el.muted = true;
+  el.defaultMuted = true;
+  el.setAttribute("muted", "");
+  const prova = () => el.play()?.catch(() => {
+    const alTocco = () => { el.play()?.catch(() => {}); };
+    document.addEventListener("pointerdown", alTocco, { once:true });
+  });
+  if (el.readyState >= 2) prova(); else el.addEventListener("loadeddata", prova, { once:true });
+};
+
 export default function App() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -209,6 +223,22 @@ export default function App() {
     return true;
   };
 
+  // Inizi delle frasi: dopo . ! ? … (con eventuali virgolette o parentesi) e uno spazio
+  const iniziFrasi = (text) => {
+    const inizi = [0];
+    const re = /[.!?…]+[»"”')]*\s+/g;
+    let m;
+    while ((m = re.exec(text))) if (m.index + m[0].length < text.length) inizi.push(m.index + m[0].length);
+    return inizi;
+  };
+  // Il sottotitolo mostra solo la frase in corso: da dove comincia fino a ciò che è già stato detto
+  const fraseInCorso = (text, n) => {
+    const inizi = iniziFrasi(text);
+    let inizio = 0;
+    for (const i of inizi) if (i <= n) inizio = i;
+    return text.slice(inizio, n).trim();
+  };
+
   // Completa istantaneamente l'animazione del testo in corso (se presente)
   const finishActiveReveal = () => {
     if (revealIntervalRef.current) {
@@ -219,7 +249,7 @@ export default function App() {
       const { index, text } = revealTargetRef.current;
       setMessages(prev => {
         const copy = [...prev];
-        if (copy[index]) copy[index] = { ...copy[index], displayContent: text };
+        if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(text, text.length) };
         return copy;
       });
       revealTargetRef.current = null;
@@ -253,7 +283,7 @@ export default function App() {
         ultimo = chars;
         setMessages(prev => {
           const copy = [...prev];
-          if (copy[index]) copy[index] = { ...copy[index], displayContent: fullText.slice(0, chars) };
+          if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(fullText, chars) };
           return copy;
         });
       }
@@ -643,7 +673,7 @@ export default function App() {
 
           {started && (
             <div style={{ display:"flex", justifyContent:"center", marginBottom:8, flexShrink:0 }}>
-              <video autoPlay loop muted playsInline onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(100px, min(24vw, 24vh), 210px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
+              <video ref={avviaVideo} poster="/regina.png" autoPlay loop muted playsInline preload="auto" onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(100px, min(24vw, 24vh), 210px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
                 <source src="/regina.mp4" type="video/mp4"/>
               </video>
             </div>
@@ -673,7 +703,7 @@ export default function App() {
 
             {!started && !loading && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:"clamp(12px,2.5vw,20px)", padding:"clamp(4px,1vw,12px) 0" }}>
-                <video autoPlay loop muted playsInline style={{ width:"clamp(260px,55vw,520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }}>
+                <video ref={avviaVideo} poster="/regina.png" autoPlay loop muted playsInline preload="auto" style={{ width:"clamp(260px,55vw,520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }}>
                   <source src="/regina.mp4" type="video/mp4"/>
                 </video>
                 {congedato && (
