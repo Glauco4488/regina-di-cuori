@@ -13,25 +13,22 @@ const CORNICE = { linea:"#B8963E", fregio:"#C9A54E", perle:"#B8963E" };
 const filetto = (w, h, d, r) =>
   `M ${d + r},${d} H ${w - d - r} A ${r} ${r} 0 0 0 ${w - d},${d + r} V ${h - d - r} A ${r} ${r} 0 0 0 ${w - d - r},${h - d} H ${d + r} A ${r} ${r} 0 0 0 ${d},${h - d - r} V ${d + r} A ${r} ${r} 0 0 0 ${d + r},${d} Z`;
 
-// Fregio d'angolo: tre foglie sottili e un bottone, rivolti verso l'interno
+// Fregio d'angolo: un arco che ripete l'angolo rientrante, con un punto sulla diagonale
 const FregioAngolo = ({ x, y, sx, sy, c }) => (
-  <g transform={`translate(${x},${y}) scale(${sx * 0.8},${sy * 0.8})`} fill="none" stroke={c} strokeWidth="1.1" strokeLinecap="round">
-    <path d="M 0,0 C 6,2 10,6 12,12"/>
-    <path d="M 12,12 C 10,6 14,3 20,4 C 15,6 13,9 12,12"/>
-    <path d="M 12,12 C 6,10 3,14 4,20 C 6,15 9,13 12,12"/>
-    <path d="M 12,12 C 16,16 19,17 22,22"/>
-    <circle cx="13.5" cy="13.5" r="1.4" fill={c}/>
-    <path d="M 22,4 C 30,3 36,6 40,4"/>
-    <path d="M 4,22 C 3,30 6,36 4,40"/>
+  <g transform={`translate(${x},${y}) scale(${sx},${sy})`} fill="none" stroke={c} strokeWidth="0.9" strokeLinecap="round">
+    <path d="M 0,22 A 22 22 0 0 0 22,0"/>
+    <circle cx="13" cy="13" r="1.3" fill={c} stroke="none"/>
   </g>
 );
 
-// Fregio centrale: due volute simmetriche e una piccola losanga
+// Fregio centrale: una piccola losanga tra due filetti diritti e due punti
 const FregioCentro = ({ x, y, sy, c }) => (
   <g transform={`translate(${x},${y}) scale(1,${sy})`} fill="none" stroke={c} strokeWidth="0.9" strokeLinecap="round">
-    <path d="M -46,0 C -34,0 -26,7 -16,4 C -10,2 -9,-3 -13,-4 C -16,-5 -18,-2 -16,0"/>
-    <path d="M 46,0 C 34,0 26,7 16,4 C 10,2 9,-3 13,-4 C 16,-5 18,-2 16,0"/>
-    <path d="M 0,-3.5 L 4,1 L 0,5.5 L -4,1 Z" fill={c}/>
+    <path d="M -40,0 H -9"/>
+    <path d="M 9,0 H 40"/>
+    <path d="M 0,-3.5 L 4,0 L 0,3.5 L -4,0 Z" fill={c}/>
+    <circle cx="-45" cy="0" r="1.1" fill={c} stroke="none"/>
+    <circle cx="45" cy="0" r="1.1" fill={c} stroke="none"/>
   </g>
 );
 
@@ -71,7 +68,7 @@ const CrownIcon = () => (
 );
 
 // Semi delle carte sparsi come sfondo dentro la cornice principale
-const CARD_SUITS = ["♠", "♥", "♦", "♣"];
+const CARD_SUITS = ["♠", "♦", "♦", "♣"]; // nessun cuore
 const BACKGROUND_SUITS = [
   { suit:0, top:"4%",  left:"6%",  size:70,  rot:-18 },
   { suit:1, top:"12%", left:"88%", size:56,  rot:22 },
@@ -909,7 +906,7 @@ export default function App() {
             )}
             <div style={{ fontSize:"clamp(20px,5vw,32px)", fontWeight:"bold", color:"#D4AF37", letterSpacing:3, textShadow:"0 0 20px rgba(212,175,55,0.5)", marginBottom:3 }}>La Regina di Cuori</div>
             {!started && (<>
-            <div style={{ color:"#8B3333", fontSize:"clamp(10px,2.5vw,13px)", fontStyle:"italic", letterSpacing:1 }}>♥ &nbsp; Sovrana Assoluta del Regno delle Carte &nbsp; ♥</div>
+            <div style={{ color:"#8B3333", fontSize:"clamp(10px,2.5vw,13px)", fontStyle:"italic", letterSpacing:1 }}>Sovrana Assoluta del Regno delle Carte</div>
             <div style={{ display:"flex", alignItems:"center", gap:10, margin:"6px 0" }}>
               <div style={{ flex:1, height:1, background:"linear-gradient(to right,transparent,#8B1A1A)" }}/>
               <span style={{ color:"#D4AF37", fontSize:14 }}>♦</span>
@@ -1001,7 +998,7 @@ export default function App() {
             )}
             {finished && !smasch && (
               <div style={{ textAlign:"center", padding:"16px", color:"#8B3333", fontStyle:"italic", fontSize:"clamp(12px,2.5vw,14px)", borderTop:"1px solid #3d0000", marginTop:8 }}>
-                ♥ L'udienza è terminata ♥<br/>Tocca «🔍 Smascheramento» per scoprire i trucchi della Regina e le contraddizioni di entrambi.
+                L'udienza è terminata<br/>Tocca «🔍 Smascheramento» per scoprire i trucchi della Regina e le contraddizioni di entrambi.
               </div>
             )}
 
