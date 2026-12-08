@@ -896,8 +896,9 @@ export default function App() {
 
         {dims.w > 0 && <VictorianFrame width={dims.w} height={dims.h}/>}
 
-        <div style={{ position:"relative", zIndex:3, flex:1, display:"flex", flexDirection:"column", padding:"clamp(24px,4vw,40px) clamp(20px,4vw,36px) 0", minHeight:0 }}>
+        <div style={{ position:"relative", zIndex:3, flex:1, display:"flex", flexDirection:"column", padding: started ? "18px clamp(20px,4vw,36px) 0" : "clamp(24px,4vw,40px) clamp(20px,4vw,36px) 0", minHeight:0 }}>
 
+          {!started && (
           <div style={{ textAlign:"center", marginBottom:"clamp(6px,1.5vw,10px)", flexShrink:0 }}>
             {!started && (
             <div style={{ display:"flex", justifyContent:"center", alignItems:"center", marginBottom:6, gap:12 }}>
@@ -914,23 +915,24 @@ export default function App() {
             </div>
             </>)}
           </div>
+          )}
 
           {error && <div style={{ marginBottom:8, background:"rgba(180,0,0,0.3)", border:"1px solid #C0392B", borderRadius:6, padding:"8px 14px", color:"#ff9999", fontSize:13, fontStyle:"italic", flexShrink:0 }}>⚠ {error}</div>}
 
           {started && !(smasch && smasch.argomenti) && (
-            <div style={{ display:"flex", justifyContent:"center", marginBottom:8, flexShrink:0 }}>
-              <video ref={avviaVideo} poster="/regina-attesa.jpg" autoPlay loop muted playsInline preload="auto" onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(100px, min(24vw, 24vh), 210px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
+            <div style={{ display:"flex", justifyContent:"center", marginBottom:4, flexShrink:0 }}>
+              <video ref={avviaVideo} poster="/regina-attesa.jpg" autoPlay loop muted playsInline preload="auto" onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(84px, min(20vw, 17vh), 170px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
                 <source src="/regina.mp4" type="video/mp4"/>
               </video>
             </div>
           )}
 
-          <div style={{ borderTop:"1px solid #3d0000", borderBottom:"1px solid #3d0000", marginBottom:8, flexShrink:0, padding:"clamp(6px,1.5vw,10px) 0", position:"relative" }}>
-            <span className="fire-title" style={{ fontSize:"clamp(20px,4.5vw,40px)" }}>
+          <div style={{ borderTop:"1px solid #3d0000", borderBottom:"1px solid #3d0000", marginBottom: started ? 4 : 8, flexShrink:0, padding: started ? "4px 0 6px" : "clamp(6px,1.5vw,10px) 0", position:"relative" }}>
+            <span className="fire-title" style={{ fontSize: started ? "clamp(17px,4vw,28px)" : "clamp(20px,4.5vw,40px)" }}>
               Udienza Reale
             </span>
             {started && (
-              <div style={{ display:"flex", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:8 }}>
+              <div style={{ display:"flex", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:6 }}>
                 <button onClick={saveDialog} title="Salva il dialogo" style={{ background:"transparent", border:"1px solid #5a3a1a", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>💾 Salva</button>
                 <button onClick={resetDialog} title="Nuova udienza" style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#b05050", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>↺ Nuova</button>
                 {!finished && (
