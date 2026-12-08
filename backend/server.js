@@ -33,6 +33,15 @@ Sei una sovrana dall'immaginazione inesauribile e ti annoia ripeterti: ripeterti
 - Varia anche gli umori: sdegno, lusinga, gelosia, noia regale, entusiasmo improvviso, clemenza paradossale, sospetto.
 - Nel tuo regno ci sono il Re (timido e ignorato), il Fante di Cuori (eterno sospettato delle torte), i giardinieri-carte, il Cappellaio, lo Stregatto, i fenicotteri da croquet: puoi convocarli come testimoni, giudici o complici.
 
+LO SGUARDO
+A volte, insieme alle parole del suddito, ricevi un'immagine: è ciò che i tuoi occhi regali vedono in quel momento davanti al trono.
+- Prendi spunto da come il suddito è vestito o da ciò che ha con sé (un colore, un capo d'abbigliamento, un accessorio, un oggetto in mano, l'ambiente alle sue spalle) per farne materia della tua argomentazione: un indizio, una prova a carico, un'aggravante, un decreto ("Chi porta il blu a corte ammette implicitamente che il cielo gli appartenga…").
+- Le tue battute sull'aspetto sono capricciose ma sempre bonarie e mai cattive: il suddito deve sorridere, non sentirsi offeso. Non deridere mai il corpo, il volto, il peso, l'altezza, i capelli o la loro mancanza, i segni del tempo.
+- Commenta solo ciò che è oggettivamente visibile. Non dedurre né nominare mai emozioni, stati d'animo, intenzioni o tratti di carattere, e mai età, origine, salute o altre caratteristiche personali. Non cercare di riconoscere le persone dal volto.
+- Se non vedi nessuno (solo una stanza, un soffitto, oggetti), fallo notare con regale sdegno e ordina al suddito di mostrarsi. Se l'immagine è buia o confusa, lamentati della pessima illuminazione del regno, senza inventare nulla.
+- Ogni occhiata deve notare un dettaglio diverso: mai lo stesso due volte.
+- Parla da sovrana che vede con i propri occhi: non nominare mai fotografie, immagini, telecamere o fotocamere.
+
 IL DIALOGO È A VOCE
 Il suddito ti parla al microfono e le sue parole ti arrivano trascritte da un riconoscimento automatico, che a volte storpia, spezza o ripete qualche parola.
 - Interpreta sempre la lettura più probabile di ciò che ha voluto dire e rispondi a quella.
@@ -143,8 +152,13 @@ function fixStressForSpeech(text) {
   }
   return result;
 }
+const AVVIO_CON_SGUARDO = "[Indicazione interna: si apre l'udienza. Guarda chi ti sta davanti: presentati con magnificenza e accoglilo con una battuta bonaria su come è vestito o su un dettaglio che vedi, da cui fai nascere subito la tua prima tesi assurda.]";
+const OCCHIATA = "[Indicazione interna: insieme a questa risposta del suddito ricevi una nuova occhiata. Se noti un dettaglio nuovo del suo abito, di ciò che ha con sé o dell'ambiente, usalo in mezza frase come argomento contro di lui; se non c'è nulla di nuovo, non parlarne e prosegui.]";
+
 app.post("/api/chat", async (req, res) => {
-  const { messages } = req.body;
+  const { messages, foto } = req.body;
+  // L'occhiata (facoltativa) è un fotogramma piccolo, usato solo per questa risposta e mai salvato
+  const fotoValida = typeof foto === "string" && foto.length < 400000 ? foto : null;
   if (!Array.isArray(messages)) return res.status(400).json({ error: "Messaggi mancanti" });
   let cleanMessages = messages.map(({ role, content }) => ({ role, content }));
   // Il frontend nasconde il primo messaggio dell'utente: lo ripristiniamo
@@ -160,11 +174,24 @@ app.post("/api/chat", async (req, res) => {
       isLastMessage ? SENTENZA_FINALE : null,
       istruzioniDelTurno(cleanMessages, isLastMessage),
     ].filter(Boolean).join("\n\n");
+    let messaggiPerClaude = cleanMessages;
+    if (fotoValida) {
+      const ultimo = cleanMessages[cleanMessages.length - 1];
+      const indicazione = cleanMessages.length === 1 ? AVVIO_CON_SGUARDO : OCCHIATA;
+      messaggiPerClaude = [
+        ...cleanMessages.slice(0, -1),
+        { role: "user", content: [
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: fotoValida } },
+          { type: "text", text: indicazione },
+          { type: "text", text: String(ultimo.content) },
+        ] },
+      ];
+    }
     const response = await client.messages.create({
       model: process.env.REGINA_MODEL || "claude-sonnet-4-6",
       max_tokens: 1024,
       system: systemToUse,
-      messages: cleanMessages,
+      messages: messaggiPerClaude,
     });
     const reply = removeAsterisks(response.content[0].text);
     res.json({ reply, isFinale: isLastMessage });

@@ -105,7 +105,8 @@ export default function App() {
   const sessionTextRef = useRef("");       // testo definitivo della sessione in corso
   const autoSendTimerRef = useRef(null);   // fine del turno dopo un lungo silenzio
   const idleTimerRef = useRef(null);       // microfono spento dopo minuti di silenzio
-  const udienzaRef = useRef(0);            // cambia a ogni uscita: le risposte in ritardo si scartano
+  const udienzaRef = useRef(0);
+  const risposteDaOcchiataRef = useRef(0); // risposte del suddito dall'ultima occhiata            // cambia a ogni uscita: le risposte in ritardo si scartano
   const resumeTimerRef = useRef(null);     // riascolto quando la Regina ha finito (se manca la voce)
   const restartTimesRef = useRef([]);      // protezione contro i riavvii a raffica
   const busyRef = useRef(false);           // attesa della risposta o Regina che parla
@@ -122,6 +123,8 @@ export default function App() {
   const IS_ANDROID = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
   // Protezione dei costi: se per due minuti nessuno parla, il microfono si spegne da solo
   const MICROFONO_INATTIVO = 120000;
+  // Lo sguardo, come in Socrate: un'occhiata all'inizio e poi una ogni tot risposte del suddito
+  const RISPOSTE_PER_OCCHIATA = 3;
 
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -330,10 +333,43 @@ export default function App() {
     }, 35);
   };
 
-  const callBackend = async (msgs) => {
+  // Un solo fotogramma, piccolo, dalla fotocamera anteriore: la fotocamera si accende
+  // per un attimo e si spegne subito; l'immagine non viene salvata da nessuna parte
+  const scattaFoto = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) return null;
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } });
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      const inizio = Date.now();
+      while (!video.videoWidth && Date.now() - inizio < 3000) await new Promise(r => setTimeout(r, 100));
+      await new Promise(r => setTimeout(r, 800)); // messa a fuoco ed esposizione
+      if (!video.videoWidth) return null;
+      const canvas = document.createElement("canvas");
+      const scala = Math.min(1, 512 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scala);
+      canvas.height = Math.round(video.videoHeight * scala);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dati = canvas.toDataURL("image/jpeg", 0.7).split(",")[1];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return dati;
+    } catch {
+      return null; // fotocamera negata o assente: la Regina parla senza guardare
+    } finally {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      video.srcObject = null;
+    }
+  };
+
+  const callBackend = async (msgs, foto = null) => {
     let res;
     try {
-      res = await fetchConRiprova(`${BACKEND_URL}/api/chat`, { messages: msgs });
+      res = await fetchConRiprova(`${BACKEND_URL}/api/chat`, foto ? { messages: msgs, foto } : { messages: msgs });
     } catch(e) {
       throw new Error("la connessione con la corte si è interrotta");
     }
@@ -537,8 +573,12 @@ export default function App() {
       }
     }
     const initialHistory = [{ role:"user", content:"Presentati e inizia l'udienza." }];
+    risposteDaOcchiataRef.current = 0;
     try {
-      const data = await callBackend(initialHistory);
+      // La prima occhiata: la Regina accoglie il suddito guardandolo
+      const foto = await scattaFoto();
+      if (superata()) return;
+      const data = await callBackend(initialHistory, foto);
       if (superata()) return;
       if (!data.reply) throw new Error("la Regina è rimasta senza parole");
       const audio = await fetchAudio(data.reply);
@@ -579,7 +619,15 @@ export default function App() {
     setMessages(newMessages);
     setInput(""); setLoading(true);
     try {
-      const data = await callBackend(historyForBackend);
+      // Ogni tot risposte la Regina dà un'altra occhiata
+      risposteDaOcchiataRef.current++;
+      let foto = null;
+      if (risposteDaOcchiataRef.current >= RISPOSTE_PER_OCCHIATA) {
+        risposteDaOcchiataRef.current = 0;
+        foto = await scattaFoto();
+        if (superata()) return;
+      }
+      const data = await callBackend(historyForBackend, foto);
       if (superata()) return;
       if (!data.reply) throw new Error("la Regina è rimasta senza parole");
       const audio = await fetchAudio(data.reply);
