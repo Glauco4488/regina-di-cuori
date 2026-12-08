@@ -487,7 +487,7 @@ export default function App() {
       }
       sessionTextRef.current = "";
       if (micOnRef.current && !busyRef.current && !finishedRef.current) {
-        setTimeout(() => startRecognition(), 250);
+        setTimeout(() => startRecognition(), IS_ANDROID ? 400 : 250);
       }
     };
 
@@ -495,7 +495,11 @@ export default function App() {
     setIsListening(true);
     if (!idleTimerRef.current) armIdleTimer();
     try { recognition.start(); }
-    catch(e) { recognitionRef.current = null; setIsListening(false); }
+    catch(e) {
+      // Il riconoscimento precedente non si è ancora chiuso del tutto: si riprova tra poco
+      recognitionRef.current = null; setIsListening(false);
+      setTimeout(() => startRecognition(), 600);
+    }
   };
 
   // Il suddito riprende la parola: ascolto da capo (o da ciò che è già nel riquadro)
@@ -521,7 +525,14 @@ export default function App() {
   const toggleListening = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { setMicSupported(false); return; }
-    if (micOnRef.current) { turnMicOff(); return; }
+    if (micOnRef.current) {
+      if (recognitionRef.current || busyRef.current || loading) { turnMicOff(); return; }
+      // acceso ma fermo (il telefono lo ha chiuso): il tocco lo riaccende e si continua la frase
+      setError(null);
+      restartTimesRef.current = [];
+      resumeListening(input.trim());
+      return;
+    }
 
     unlockAudio();
     setError(null);
@@ -810,7 +821,7 @@ export default function App() {
             )}
 
             {started && (
-              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:10, padding:"4px 0", textAlign:"center" }}>
+              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:10, padding:"16px 0 28px", textAlign:"center" }}>
                 {loading ? (<>
                   {lastUser && (
                     <div style={{ maxWidth:"85%", color:"#8a6060", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.6, display:"-webkit-box", WebkitLineClamp:3, WebkitBoxOrient:"vertical", overflow:"hidden" }}>
@@ -819,7 +830,7 @@ export default function App() {
                   )}
                   <div style={{ color:"#D4AF37", fontSize:28, letterSpacing:6 }}>{dots}</div>
                 </>) : lastQueen && (
-                  <div style={{ maxWidth:"92%", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.5, maxHeight:"4.6em", overflow:"hidden", textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
+                  <div style={{ maxWidth:"80%", padding:"0 8px", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.5, maxHeight:"4.6em", overflow:"hidden", textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
                     {lastQueen.displayContent ?? lastQueen.content}
                   </div>
                 )}
@@ -838,7 +849,7 @@ export default function App() {
 
         {started && !finished && (
           <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(20px,4vw,36px)", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
-            <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); if (micOnRef.current) { committedRef.current = e.target.value; sessionTextRef.current = ""; } }} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? "Ti ascolto… quando hai finito tocca «Parla»" : (micOn ? "Sua Maestà parla… toccala per interromperla" : "Osa parlare alla Regina…")} rows={3}
+            <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); if (micOnRef.current) { committedRef.current = e.target.value; sessionTextRef.current = ""; } }} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? "Ti ascolto… quando hai finito tocca «Parla»" : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per continuare a parlare") : "Osa parlare alla Regina…")} rows={3}
               style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
               onBlur={e => e.target.style.borderColor="#8B1A1A"}
