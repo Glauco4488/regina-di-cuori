@@ -733,9 +733,9 @@ export default function App() {
 
             {!started && !loading && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:"clamp(12px,2.5vw,20px)", padding:"clamp(4px,1vw,12px) 0" }}>
-                <video ref={avviaVideo} poster="/regina-attesa.jpg" autoPlay loop muted playsInline preload="auto" style={{ width:"clamp(260px,55vw,520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }}>
-                  <source src="/regina.mp4" type="video/mp4"/>
-                </video>
+                {/* Immagine animata e non video: le immagini partono sempre da sole,
+                    mentre alcuni telefoni bloccano i video finché non si tocca lo schermo */}
+                <img src="/regina.webp" alt="La Regina di Cuori" style={{ width:"clamp(260px,55vw,520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }} />
                 {congedato && (
                   <div style={{ color:"#D4AF37", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", textAlign:"center", lineHeight:1.7 }}>
                     Sua Maestà vi ha congedato. Microfono e voce sono spenti:<br/>potete chiudere questa scheda.
