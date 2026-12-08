@@ -77,6 +77,96 @@ const avviaVideo = (el) => {
   if (el.readyState >= 2) prova(); else el.addEventListener("loadeddata", prova, { once:true });
 };
 
+// ── Lo smascheramento: la schermata finale in tre parti ──
+const DOMANDA_PREMESSA = "Quale premessa lasceresti cadere, e che cosa metteresti al suo posto?";
+
+const Sezione = ({ titolo, children }) => (
+  <div style={{ marginTop:22 }}>
+    <div style={{ color:"#D4AF37", fontSize:"clamp(15px,3.6vw,18px)", letterSpacing:1, borderBottom:"1px solid #5a1a1a", paddingBottom:6, marginBottom:10 }}>{titolo}</div>
+    {children}
+  </div>
+);
+
+const Scheda = ({ children }) => (
+  <div style={{ background:"rgba(25,0,0,0.6)", border:"1px solid rgba(139,26,26,0.6)", borderRadius:8, padding:"12px 14px", marginBottom:12 }}>{children}</div>
+);
+
+const Etichetta = ({ testo, colore }) => (
+  <span style={{ display:"inline-block", fontSize:11, letterSpacing:0.5, color:colore, border:`1px solid ${colore}`, borderRadius:3, padding:"1px 7px", marginBottom:6 }}>{testo}</span>
+);
+
+const Citazione = ({ chi, battuta, testo }) => (
+  <div style={{ fontStyle:"italic", color:"#d9b8a8", margin:"4px 0" }}>
+    <span style={{ fontStyle:"normal", fontSize:11, color:"#8a6060", marginRight:6 }}>{chi} {battuta}</span>«{testo}»
+  </div>
+);
+
+const Ramo = ({ elementi, chi }) => elementi.map((e, k) => e.citazione
+  ? <Citazione key={k} chi={chi} battuta={`battuta ${e.battuta}`} testo={e.citazione}/>
+  : <div key={k} style={{ color:"#8a6060", fontSize:13, margin:"4px 0" }}>{e.testo}</div>);
+
+const Smascheramento = ({ dati }) => (
+  <div style={{ textAlign:"left", color:"#f0dccb", fontSize:"clamp(14px,3.4vw,16px)", lineHeight:1.65, padding:"4px 14px 24px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box" }}>
+    <div className="fire-title" style={{ fontSize:"clamp(18px,4.2vw,28px)", marginBottom:8 }}>Lo smascheramento</div>
+    {dati.sintesi && <p style={{ margin:"6px 0 0", color:"#e8cdbb" }}>{dati.sintesi}</p>}
+
+    <Sezione titolo="♠ I trucchi della Regina">
+      {dati.argomenti.length === 0 && <p style={{ color:"#8a6060", fontStyle:"italic" }}>Sua Maestà non ha costruito veri argomenti: ha soltanto decretato.</p>}
+      {dati.argomenti.map((a, i) => (
+        <Scheda key={i}>
+          <Etichetta testo={a.valido ? "forma valida · premessa decretata" : `non segue · ${a.trucco}`} colore={a.valido ? "#D4AF37" : "#e06050"}/>
+          <Citazione chi="Regina" battuta={`battuta ${a.battuta}`} testo={a.citazione}/>
+          {a.valido && a.premessa_arbitraria && <div style={{ margin:"6px 0", color:"#D4AF37" }}>Il decreto nascosto: <em>{a.premessa_arbitraria}</em></div>}
+          <div style={{ marginTop:6 }}>{a.spiegazione}</div>
+        </Scheda>
+      ))}
+    </Sezione>
+
+    <Sezione titolo="♦ Le contraddizioni della Regina">
+      {dati.contraddizioni_regina.length === 0 && <p style={{ color:"#8a6060", fontStyle:"italic" }}>Questa volta Sua Maestà non ha cambiato le regole del gioco.</p>}
+      {dati.contraddizioni_regina.map((c, i) => (
+        <Scheda key={i}>
+          <div style={{ color:"#D4AF37", marginBottom:4 }}>{c.titolo}</div>
+          <Ramo elementi={c.primo} chi="Regina"/>
+          <div style={{ color:"#8a6060", fontSize:12, margin:"2px 0" }}>e poi</div>
+          <Ramo elementi={c.secondo} chi="Regina"/>
+          <div style={{ marginTop:6 }}>{c.spiegazione}</div>
+        </Scheda>
+      ))}
+    </Sezione>
+
+    <Sezione titolo="♥ Le tue contraddizioni">
+      {dati.contraddizioni_suddito.length === 0 && <p style={{ color:"#8a6060", fontStyle:"italic" }}>Il motore logico non ha trovato contraddizioni nelle tue parole.</p>}
+      {dati.contraddizioni_suddito.map((c, i) => (
+        <Scheda key={i}>
+          {c.indotta && <Etichetta testo="indotta da una trappola della Regina" colore="#c08040"/>}
+          <div style={{ color:"#D4AF37", marginBottom:4 }}>{c.titolo}</div>
+          <Ramo elementi={c.primo} chi="Tu,"/>
+          <div style={{ color:"#8a6060", fontSize:12, margin:"2px 0" }}>e poi</div>
+          <Ramo elementi={c.secondo} chi="Tu,"/>
+          <div style={{ marginTop:6 }}>{c.spiegazione}</div>
+          {!c.indotta && <div style={{ marginTop:8, color:"#D4AF37", fontStyle:"italic" }}>{DOMANDA_PREMESSA}</div>}
+        </Scheda>
+      ))}
+    </Sezione>
+  </div>
+);
+
+// Lo smascheramento in testo semplice, da aggiungere al dialogo salvato
+const smascheramentoInTesto = (d) => {
+  const righe = ["", "LO SMASCHERAMENTO", "=".repeat(40), d.sintesi || "", "", "I TRUCCHI DELLA REGINA"];
+  if (!d.argomenti.length) righe.push("Nessun vero argomento: soltanto decreti.");
+  d.argomenti.forEach((a, i) => righe.push(`${i + 1}. [${a.valido ? "forma valida, premessa decretata" : "non segue: " + a.trucco}] (battuta ${a.battuta}) «${a.citazione}»${a.premessa_arbitraria ? `\n   Il decreto nascosto: ${a.premessa_arbitraria}` : ""}\n   ${a.spiegazione}`));
+  const contr = (lista, chi) => lista.forEach((c, i) => righe.push(`${i + 1}. ${c.titolo}${c.indotta ? " (indotta da una trappola)" : ""}\n   ${[...c.primo, ...c.secondo].filter(e => e.citazione).map(e => `${chi} ${e.battuta}: «${e.citazione}»`).join(" / ")}\n   ${c.spiegazione}${chi === "Tu, battuta" && !c.indotta ? `\n   ${DOMANDA_PREMESSA}` : ""}`));
+  righe.push("", "LE CONTRADDIZIONI DELLA REGINA");
+  if (!d.contraddizioni_regina.length) righe.push("Nessuna.");
+  contr(d.contraddizioni_regina, "Regina, battuta");
+  righe.push("", "LE CONTRADDIZIONI DEL SUDDITO");
+  if (!d.contraddizioni_suddito.length) righe.push("Nessuna.");
+  contr(d.contraddizioni_suddito, "Tu, battuta");
+  return righe.join("\n");
+};
+
 export default function App() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -89,7 +179,8 @@ export default function App() {
   const [isListening, setIsListening] = useState(false); // riconoscimento effettivamente attivo
   const [micOn, setMicOn] = useState(false);             // il suddito ha acceso il microfono
   const [micSupported, setMicSupported] = useState(true);
-  const [congedato, setCongedato] = useState(false);      // il suddito è uscito con «Esci»
+  const [congedato, setCongedato] = useState(false);
+  const [smasch, setSmasch] = useState(null);             // null | "attesa" | dati | { errore }      // il suddito è uscito con «Esci»
 
   const frameRef = useRef(null);
   const bottomRef = useRef(null);
@@ -159,10 +250,10 @@ export default function App() {
   useEffect(() => { if (finished) bottomRef.current?.scrollIntoView({ behavior:"smooth" }); }, [finished]);
 
   useEffect(() => {
-    if (!loading) return;
+    if (!loading && smasch !== "attesa") return;
     const id = setInterval(() => setDots(d => d.length >= 3 ? "." : d + "."), 450);
     return () => clearInterval(id);
-  }, [loading]);
+  }, [loading, smasch]);
 
   const unlockAudio = () => {
     if (!audioCtxRef.current) {
@@ -668,11 +759,30 @@ export default function App() {
 
   const handleKey = (e) => { if (e.key==="Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
 
+  // Lo smascheramento si chiede solo quando il suddito tocca il pulsante: costa due chiamate a Claude
+  const chiediSmascheramento = async () => {
+    const udienza = udienzaRef.current;
+    setSmasch("attesa");
+    const trascrizione = messages.filter(m => !m.hidden)
+      .map(m => ({ da: m.role === "assistant" ? "regina" : "suddito", testo: m.content }));
+    try {
+      const res = await fetchConRiprova(`${BACKEND_URL}/api/smascheramento`, { trascrizione });
+      const dati = await res.json().catch(() => ({}));
+      if (udienza !== udienzaRef.current) return;
+      if (!res.ok) throw new Error(dati.error || `errore del server (${res.status})`);
+      setSmasch({ sintesi:"", argomenti:[], contraddizioni_regina:[], contraddizioni_suddito:[], ...dati });
+    } catch (e) {
+      if (udienza !== udienzaRef.current) return;
+      setSmasch({ errore: e instanceof TypeError ? "la connessione si è interrotta" : e.message });
+    }
+  };
+
   const saveDialog = () => {
     const visible = messages.filter(m => !m.hidden);
     if (!visible.length) return;
     const text = visible.map(m => m.role==="assistant" ? `REGINA DI CUORI:\n${m.content}` : `SUDDITO:\n${m.content}`).join("\n\n---\n\n");
-    const blob = new Blob([`UDIENZA REALE\n${"=".repeat(40)}\n\n${text}`], { type:"text/plain;charset=utf-8" });
+    const extra = smasch && smasch.argomenti ? "\n\n" + smascheramentoInTesto(smasch) : "";
+    const blob = new Blob([`UDIENZA REALE\n${"=".repeat(40)}\n\n${text}${extra}`], { type:"text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = "udienza-regina-di-cuori.txt"; a.click();
@@ -689,7 +799,7 @@ export default function App() {
     stopAudio();
     if (revealIntervalRef.current) { clearInterval(revealIntervalRef.current); revealIntervalRef.current = null; }
     revealTargetRef.current = null;
-    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false);
+    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false); setSmasch(null);
   };
 
   // «Esci»: tutto spento (microfono, voce, richieste in corso). Da qui in poi non si spende nulla.
@@ -767,7 +877,7 @@ export default function App() {
 
           {error && <div style={{ marginBottom:8, background:"rgba(180,0,0,0.3)", border:"1px solid #C0392B", borderRadius:6, padding:"8px 14px", color:"#ff9999", fontSize:13, fontStyle:"italic", flexShrink:0 }}>⚠ {error}</div>}
 
-          {started && (
+          {started && !(smasch && smasch.argomenti) && (
             <div style={{ display:"flex", justifyContent:"center", marginBottom:8, flexShrink:0 }}>
               <video ref={avviaVideo} poster="/regina-attesa.jpg" autoPlay loop muted playsInline preload="auto" onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(100px, min(24vw, 24vh), 210px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
                 <source src="/regina.mp4" type="video/mp4"/>
@@ -820,7 +930,9 @@ export default function App() {
               </div>
             )}
 
-            {started && (
+            {started && smasch && smasch !== "attesa" && smasch.argomenti && <Smascheramento dati={smasch}/>}
+
+            {started && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:10, padding:"16px 0 28px", textAlign:"center" }}>
                 {loading ? (<>
                   {lastUser && (
@@ -837,9 +949,20 @@ export default function App() {
               </div>
             )}
 
-            {finished && (
+            {finished && smasch === "attesa" && (
+              <div style={{ textAlign:"center", padding:"16px", color:"#D4AF37", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)" }}>
+                Lo Stregatto sta smascherando la Regina{dots}<br/>
+                <span style={{ color:"#8a6060", fontSize:12 }}>ci vuole circa mezzo minuto</span>
+              </div>
+            )}
+            {finished && smasch && smasch.errore && (
+              <div style={{ textAlign:"center", padding:"12px", color:"#ff9999", fontStyle:"italic", fontSize:13 }}>
+                Lo smascheramento non è riuscito: {smasch.errore}. Puoi riprovare.
+              </div>
+            )}
+            {finished && !smasch && (
               <div style={{ textAlign:"center", padding:"16px", color:"#8B3333", fontStyle:"italic", fontSize:"clamp(12px,2.5vw,14px)", borderTop:"1px solid #3d0000", marginTop:8 }}>
-                ♥ L'udienza è terminata — clicca il pulsante per una nuova udienza ♥
+                ♥ L'udienza è terminata ♥<br/>Vuoi scoprire i trucchi della Regina e le contraddizioni di entrambi?
               </div>
             )}
 
@@ -872,8 +995,13 @@ export default function App() {
 
 
         {started && finished && (
-          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(20px,4vw,36px)", background:"rgba(8,0,0,0.9)", display:"flex", justifyContent:"center", borderRadius:"0 0 12px 12px", flexShrink:0 }}>
-            <button onClick={resetDialog} style={{ background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:2, padding:"clamp(10px,2vw,14px) clamp(20px,5vw,40px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
+          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(20px,4vw,36px)", background:"rgba(8,0,0,0.9)", display:"flex", justifyContent:"center", flexWrap:"wrap", gap:10, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
+            {(!smasch || smasch.errore) && (
+              <button onClick={chiediSmascheramento} style={{ background:"linear-gradient(135deg,#3a0a0a,#6b1a1a 50%,#3a0a0a)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:1, padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
+                🔍 Smascheramento
+              </button>
+            )}
+            <button onClick={resetDialog} style={{ background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:2, padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
               ♥ &nbsp; Nuova Udienza &nbsp; ♥
             </button>
           </div>

@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const Anthropic = require("@anthropic-ai/sdk");
+const { smaschera } = require("./smascheramento");
 
 const app = express();
 app.use(cors());
@@ -268,6 +269,36 @@ app.post("/api/voce", async (req, res) => {
   } catch (error) {
     console.error("Errore voce:", error.message);
     res.status(500).json({ error: "Errore TTS" });
+  }
+});
+
+// Lo smascheramento finale: due chiamate a Claude sull'intera udienza (forma logica
+// e spiegazione), con il motore Prolog in mezzo. Si fa solo se il suddito lo chiede.
+async function chiediClaude(istruzioni, testo, maxTokens) {
+  const r = await client.messages.create({
+    model: process.env.REGINA_MODEL || "claude-sonnet-4-6",
+    max_tokens: maxTokens,
+    system: istruzioni,
+    messages: [{ role: "user", content: testo }],
+  });
+  const u = r.usage || {};
+  console.log(`Smascheramento: ingresso ${u.input_tokens || 0}, uscita ${u.output_tokens || 0} token, circa $${(((u.input_tokens || 0) * 3 + (u.output_tokens || 0) * 15) / 1e6).toFixed(4)}`);
+  return r.content.filter(b => b.type === "text").map(b => b.text).join("");
+}
+
+app.post("/api/smascheramento", async (req, res) => {
+  const { trascrizione } = req.body || {};
+  if (!Array.isArray(trascrizione) || trascrizione.length < 2 || trascrizione.length > 60) {
+    return res.status(400).json({ error: "Udienza non valida" });
+  }
+  const pulita = trascrizione
+    .filter(m => m && typeof m.testo === "string" && m.testo.trim())
+    .map(m => ({ da: m.da === "regina" ? "regina" : "suddito", testo: m.testo.slice(0, 3000) }));
+  try {
+    res.json(await smaschera(pulita, chiediClaude));
+  } catch (error) {
+    console.error("Errore smascheramento:", error.message);
+    res.status(500).json({ error: "Lo smascheramento non è riuscito" });
   }
 });
 
