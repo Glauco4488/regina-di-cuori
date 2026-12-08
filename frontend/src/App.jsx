@@ -936,7 +936,7 @@ export default function App() {
             {started && smasch && smasch !== "attesa" && smasch.argomenti && <Smascheramento dati={smasch}/>}
 
             {started && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
-              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:10, padding:"16px 0 48px", textAlign:"center" }}>
+              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", gap:10, padding:"clamp(14px,4vh,40px) 0 48px", textAlign:"center" }}>
                 {loading ? (<>
                   {lastUser && (
                     <div style={{ maxWidth:"85%", color:"#8a6060", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.6, display:"-webkit-box", WebkitLineClamp:3, WebkitBoxOrient:"vertical", overflow:"hidden" }}>
