@@ -168,9 +168,8 @@ app.post("/api/chat", async (req, res) => {
     cleanMessages = [{ role: "user", content: "Presentati e inizia l'udienza." }, ...cleanMessages];
   }
   const userMessages = messages.filter(m => m.role === "user");
-  // L'udienza si chiude quando il suddito tocca «Concludi»; per prudenza sui costi
-  // si chiude comunque da sola dopo 40 risposte (ogni battuta rimanda tutta la storia)
-  const isLastMessage = finale === true || userMessages.length >= 40;
+  // L'udienza si chiude quando il suddito tocca «Concludi», e comunque dopo 6 risposte
+  const isLastMessage = finale === true || userMessages.length >= 6;
   try {
     const systemToUse = [
       SYSTEM_PROMPT,

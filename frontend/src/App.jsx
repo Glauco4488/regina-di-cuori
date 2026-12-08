@@ -743,9 +743,8 @@ export default function App() {
         turnMicOff();
       }
       setLoading(false);
-      // Dopo la sentenza parte da sola l'analisi, come il verdetto di Socrate
-      const completa = [...newMessages, { role:"assistant", content:data.reply }];
-      speakReply(assistantIndex, data.reply, audio, data.isFinale ? () => chiediSmascheramento(completa) : null);
+      // Dopo la sentenza il microfono resta spento: lo smascheramento lo avvia il suddito col pulsante
+      speakReply(assistantIndex, data.reply, audio, data.isFinale ? () => {} : null);
     } catch(e) {
       if (superata()) return;
       // La battuta rimasta senza risposta torna nel riquadro: basta toccare «Parla» per riprovare
@@ -762,7 +761,7 @@ export default function App() {
 
   const handleKey = (e) => { if (e.key==="Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
 
-  // «Concludi»: la Regina pronuncia la sentenza e poi parte lo smascheramento.
+  // «Concludi»: la Regina pronuncia la sentenza; lo smascheramento si avvia poi col suo pulsante.
   // Ciò che il suddito stava dicendo diventa la sua ultima battuta.
   const concludi = () => {
     if (loading || finishedRef.current) return;
@@ -774,7 +773,7 @@ export default function App() {
   const chiediSmascheramento = async (lista = messages) => {
     const udienza = udienzaRef.current;
     setSmasch("attesa");
-    const trascrizione = lista.filter(m => !m.hidden)
+    const trascrizione = (Array.isArray(lista) ? lista : messages).filter(m => !m.hidden)
       .map(m => ({ da: m.role === "assistant" ? "regina" : "suddito", testo: m.content }));
     try {
       const res = await fetchConRiprova(`${BACKEND_URL}/api/smascheramento`, { trascrizione });
@@ -969,7 +968,7 @@ export default function App() {
             )}
             {finished && !smasch && (
               <div style={{ textAlign:"center", padding:"16px", color:"#8B3333", fontStyle:"italic", fontSize:"clamp(12px,2.5vw,14px)", borderTop:"1px solid #3d0000", marginTop:8 }}>
-                ♥ L'udienza è terminata ♥
+                ♥ L'udienza è terminata ♥<br/>Tocca «🔍 Smascheramento» per scoprire i trucchi della Regina e le contraddizioni di entrambi.
               </div>
             )}
 
@@ -1004,7 +1003,7 @@ export default function App() {
         {started && finished && (
           <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(20px,4vw,36px)", background:"rgba(8,0,0,0.9)", display:"flex", justifyContent:"center", flexWrap:"wrap", gap:10, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
             {(!smasch || smasch.errore) && (
-              <button onClick={chiediSmascheramento} style={{ background:"linear-gradient(135deg,#3a0a0a,#6b1a1a 50%,#3a0a0a)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:1, padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
+              <button onClick={() => chiediSmascheramento()} style={{ background:"linear-gradient(135deg,#3a0a0a,#6b1a1a 50%,#3a0a0a)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:1, padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
                 🔍 Smascheramento
               </button>
             )}
