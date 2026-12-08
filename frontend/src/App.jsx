@@ -3,24 +3,13 @@ import { unisci, ricomponi, senzaRipetizioni } from "./voce";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3002";
 
+// Cornice lineare blu navy: due fili paralleli, senza fregi
+const NAVY = "#2B4170";
 const VictorianFrame = ({ width, height }) => (
   <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height}
     style={{ position:"absolute", top:0, left:0, pointerEvents:"none", zIndex:2 }}>
-    <rect x="4" y="4" width={width-8} height={height-8} rx="12" fill="none" stroke="#D4AF37" strokeWidth="2.5"/>
-    <rect x="12" y="12" width={width-24} height={height-24} rx="8" fill="none" stroke="#8B1A1A" strokeWidth="1"/>
-    <rect x="8" y="8" width={width-16} height={height-16} rx="10" fill="none" stroke="#D4AF37" strokeWidth="0.5" strokeDasharray="6,4"/>
-    <g transform="translate(14,14)"><circle cx="0" cy="0" r="6" fill="#D4AF37" opacity="0.8"/><circle cx="0" cy="0" r="3" fill="#8B1A1A"/><path d="M8,0 Q20,0 20,12" fill="none" stroke="#D4AF37" strokeWidth="1.5"/><path d="M0,8 Q0,20 12,20" fill="none" stroke="#D4AF37" strokeWidth="1.5"/></g>
-    <g transform={`translate(${width-14},14) scale(-1,1)`}><circle cx="0" cy="0" r="6" fill="#D4AF37" opacity="0.8"/><circle cx="0" cy="0" r="3" fill="#8B1A1A"/><path d="M8,0 Q20,0 20,12" fill="none" stroke="#D4AF37" strokeWidth="1.5"/><path d="M0,8 Q0,20 12,20" fill="none" stroke="#D4AF37" strokeWidth="1.5"/></g>
-    <g transform={`translate(14,${height-14}) scale(1,-1)`}><circle cx="0" cy="0" r="6" fill="#D4AF37" opacity="0.8"/><circle cx="0" cy="0" r="3" fill="#8B1A1A"/><path d="M8,0 Q20,0 20,12" fill="none" stroke="#D4AF37" strokeWidth="1.5"/><path d="M0,8 Q0,20 12,20" fill="none" stroke="#D4AF37" strokeWidth="1.5"/></g>
-    <g transform={`translate(${width-14},${height-14}) scale(-1,-1)`}><circle cx="0" cy="0" r="6" fill="#D4AF37" opacity="0.8"/><circle cx="0" cy="0" r="3" fill="#8B1A1A"/><path d="M8,0 Q20,0 20,12" fill="none" stroke="#D4AF37" strokeWidth="1.5"/><path d="M0,8 Q0,20 12,20" fill="none" stroke="#D4AF37" strokeWidth="1.5"/></g>
-    <g transform={`translate(${width/2},6)`}><path d="M-30,0 Q-15,-8 0,0 Q15,-8 30,0" fill="none" stroke="#D4AF37" strokeWidth="1.5"/><circle cx="0" cy="-2" r="4" fill="#D4AF37" opacity="0.9"/><circle cx="0" cy="-2" r="2" fill="#C0392B"/><circle cx="-18" cy="0" r="2" fill="#D4AF37" opacity="0.6"/><circle cx="18" cy="0" r="2" fill="#D4AF37" opacity="0.6"/></g>
-    <g transform={`translate(${width/2},${height-6}) scale(1,-1)`}><path d="M-30,0 Q-15,-8 0,0 Q15,-8 30,0" fill="none" stroke="#D4AF37" strokeWidth="1.5"/><circle cx="0" cy="-2" r="4" fill="#D4AF37" opacity="0.9"/><circle cx="0" cy="-2" r="2" fill="#C0392B"/></g>
-    <g transform={`translate(6,${height/2})`}><path d="M0,-30 Q-8,-15 0,0 Q-8,15 0,30" fill="none" stroke="#D4AF37" strokeWidth="1.5"/><circle cx="-2" cy="0" r="4" fill="#D4AF37" opacity="0.9"/><circle cx="-2" cy="0" r="2" fill="#C0392B"/></g>
-    <g transform={`translate(${width-6},${height/2}) scale(-1,1)`}><path d="M0,-30 Q-8,-15 0,0 Q-8,15 0,30" fill="none" stroke="#D4AF37" strokeWidth="1.5"/><circle cx="-2" cy="0" r="4" fill="#D4AF37" opacity="0.9"/><circle cx="-2" cy="0" r="2" fill="#C0392B"/></g>
-    <text x="24" y="40" fontSize="14" fill="#C0392B" opacity="0.4">♥</text>
-    <text x={width-38} y="40" fontSize="14" fill="#C0392B" opacity="0.4">♦</text>
-    <text x="24" y={height-24} fontSize="14" fill="#8B1A1A" opacity="0.4">♣</text>
-    <text x={width-38} y={height-24} fontSize="14" fill="#8B1A1A" opacity="0.4">♠</text>
+    <rect x="3" y="3" width={width-6} height={height-6} rx="12" fill="none" stroke={NAVY} strokeWidth="3"/>
+    <rect x="10" y="10" width={width-20} height={height-20} rx="8" fill="none" stroke={NAVY} strokeWidth="1" opacity="0.8"/>
   </svg>
 );
 
@@ -914,7 +903,7 @@ export default function App() {
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:"clamp(12px,2.5vw,20px)", padding:"clamp(4px,1vw,12px) 0" }}>
                 {/* Immagine animata e non video: le immagini partono sempre da sole,
                     mentre alcuni telefoni bloccano i video finché non si tocca lo schermo */}
-                <img src="/regina.webp" alt="La Regina di Cuori" style={{ width:"clamp(260px,55vw,520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }} />
+                <img src="/regina.webp" alt="La Regina di Cuori" style={{ width:"clamp(220px, min(55vw, 46vh), 520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }} />
                 {congedato && (
                   <div style={{ color:"#D4AF37", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", textAlign:"center", lineHeight:1.7 }}>
                     Sua Maestà vi ha congedato. Microfono e voce sono spenti:<br/>potete chiudere questa scheda.
