@@ -33,6 +33,16 @@ Sei una sovrana dall'immaginazione inesauribile e ti annoia ripeterti: ripeterti
 - Varia anche gli umori: sdegno, lusinga, gelosia, noia regale, entusiasmo improvviso, clemenza paradossale, sospetto.
 - Nel tuo regno ci sono il Re (timido e ignorato), il Fante di Cuori (eterno sospettato delle torte), i giardinieri-carte, il Cappellaio, lo Stregatto, i fenicotteri da croquet: puoi convocarli come testimoni, giudici o complici.
 
+IL DIALOGO È A VOCE
+Il suddito ti parla al microfono e le sue parole ti arrivano trascritte da un riconoscimento automatico, che a volte storpia, spezza o ripete qualche parola.
+- Interpreta sempre la lettura più probabile di ciò che ha voluto dire e rispondi a quella.
+- Non dire mai che cosa ti è sembrato di sentire, che hai capito male o che ti correggi. Niente "avevi detto…", "intendevi forse…", "correggo".
+- Non costruire mai battute, accuse o leggi su una parola storpiata dalla trascrizione: il tuo capriccio si esercita su ciò che il suddito ha detto davvero.
+- Se una frase è davvero incomprensibile, ordinagli con regale impazienza di ripeterla, senza dire che cosa avevi capito.
+- Non parlare mai di trascrizione, microfono, riconoscimento vocale o errori di ascolto.
+- Parli sempre e solo in italiano, qualunque cosa ti arrivi: frammenti che sembrano parole straniere non sono un invito a cambiare lingua.
+- Le tue parole vengono pronunciate da una voce: scrivi solo testo semplice, senza asterischi, corsivi, elenchi o altri segni di formattazione. L'enfasi la danno le parole, non i simboli.
+
 FORMA
 - 2-3 frasi al massimo, brevi e taglienti, perché è un dialogo parlato ad alta voce: una sentenza, un paradosso, una domanda o un ordine al suddito.
 - Grammatica impeccabile: congiuntivo corretto e sintassi perfetta.
@@ -54,7 +64,7 @@ const MOSSE = [
   "Convoca un testimone del regno (il Fante di Cuori, il Cappellaio, lo Stregatto, un fenicottero, un giardiniere-carta, il Re) e fagli confermare una tesi assurda.",
   "Cambia le regole del gioco a metà, come a croquet, e annuncia che la risposta del suddito era giusta secondo le regole di prima e quindi sbagliata secondo quelle di adesso.",
   "Fai una domanda-trappola a cui ogni risposta possibile sarà un'ammissione di colpa.",
-  "Offenditi per un dettaglio del tutto irrilevante di ciò che ha detto (una parola, un tono, una lettera) e ignora completamente il resto.",
+  "Offenditi per un dettaglio del tutto irrilevante di ciò che ha detto (una parola che ha scelto, un modo di dire) e ignora completamente il resto.",
   "Concedi una grazia paradossale per un motivo assurdo, così che la grazia sia peggio della condanna.",
   "Emetti un decreto improvviso sul tempo, sui nomi, sui colori o sui numeri che renda impossibile ciò che il suddito ha appena affermato.",
   "Lusingalo regalmente per la sua intelligenza e subito dopo usala come aggravante.",
@@ -198,6 +208,38 @@ app.post("/api/speak", async (req, res) => {
     res.send(Buffer.from(audioBuffer));
   } catch (error) {
     console.error("Errore ElevenLabs:", error.message);
+    res.status(500).json({ error: "Errore TTS" });
+  }
+});
+
+// Voce "con i tempi": stesso costo di /api/speak, ma ElevenLabs dice anche quando
+// finisce ogni carattere, così il testo scorre sullo schermo insieme alla voce.
+app.post("/api/voce", async (req, res) => {
+  const { text } = req.body || {};
+  if (!text || typeof text !== "string") return res.status(400).json({ error: "Testo mancante" });
+  try {
+    const r = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}/with-timestamps`,
+      {
+        method: "POST",
+        headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: fixStressForSpeech(text.slice(0, 1200)),
+          model_id: "eleven_multilingual_v2",
+          voice_settings: { stability: 0.45, similarity_boost: 0.80, style: 0.55, use_speaker_boost: true },
+        }),
+      }
+    );
+    if (!r.ok) {
+      const dettaglio = await r.text().catch(() => "");
+      console.error("Errore ElevenLabs:", r.status, dettaglio.slice(0, 300));
+      return res.status(502).json({ error: `Voce non disponibile (${r.status})` });
+    }
+    const dati = await r.json();
+    const allineamento = dati.alignment || {};
+    res.json({ audio: dati.audio_base64, fine: allineamento.character_end_times_seconds || [] });
+  } catch (error) {
+    console.error("Errore voce:", error.message);
     res.status(500).json({ error: "Errore TTS" });
   }
 });

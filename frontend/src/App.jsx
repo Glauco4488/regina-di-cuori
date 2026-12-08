@@ -88,19 +88,17 @@ export default function App() {
   const micOnRef = useRef(false);          // intenzione del suddito: microfono acceso
   const committedRef = useRef("");         // testo già acquisito nelle sessioni precedenti
   const sessionTextRef = useRef("");       // testo definitivo della sessione in corso
-  const autoSendTimerRef = useRef(null);   // invio automatico dopo il silenzio
-  const idleTimerRef = useRef(null);       // spegnimento dopo un minuto senza parlare
-  const resumeTimerRef = useRef(null);     // riascolto quando la Regina ha finito di parlare
+  const autoSendTimerRef = useRef(null);   // fine del turno dopo un lungo silenzio
+  const resumeTimerRef = useRef(null);     // riascolto quando la Regina ha finito (se manca la voce)
   const restartTimesRef = useRef([]);      // protezione contro i riavvii a raffica
   const busyRef = useRef(false);           // attesa della risposta o Regina che parla
   const finishedRef = useRef(false);
   const sendRef = useRef(null);
   const ff = "Georgia, 'Palatino Linotype', Palatino, serif";
 
-  // Su Android l'ascolto continuo ripete le frasi: lì si ascolta una frase alla volta
-  const IS_ANDROID = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
-  const SILENCE_MS = 1800;    // pausa dopo la quale la frase parte da sola
-  const IDLE_MS = 60000;      // un minuto senza parlare: il microfono si spegne
+  // Come in Socrate: il turno del suddito si chiude quando tocca «Parla» oppure dopo
+  // un lungo silenzio, che lascia il tempo di pensare senza spedire la frase a metà
+  const SILENZIO_FINE_TURNO = 15000;
 
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -113,7 +111,6 @@ export default function App() {
   useEffect(() => () => {
     micOnRef.current = false;
     clearTimeout(autoSendTimerRef.current);
-    clearTimeout(idleTimerRef.current);
     clearTimeout(resumeTimerRef.current);
     try { recognitionRef.current?.abort(); } catch(e) {}
   }, []);
@@ -150,41 +147,61 @@ export default function App() {
     }
   };
 
+  // Ferma la voce senza far ripartire l'ascolto (chi chiama decide che cosa fare dopo)
   const stopAudio = () => {
-    if (sourceRef.current) {
-      try { sourceRef.current.stop(); } catch(e) {}
-      sourceRef.current = null;
+    const src = sourceRef.current;
+    sourceRef.current = null;
+    if (src) { try { src.stop(); } catch(e) {} }
+  };
+
+  // Una richiesta che non arriva al server (rete che vacilla, server Render appena svegliato)
+  // si riprova da sola fino a due volte; gli errori del server invece no, perché
+  // una seconda chiamata costerebbe di nuovo.
+  const fetchConRiprova = async (url, body) => {
+    const attese = [1500, 4000];
+    for (let tentativo = 0; ; tentativo++) {
+      try {
+        return await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
+      } catch (err) {
+        if (!(err instanceof TypeError) || tentativo >= attese.length) throw err;
+        await new Promise(r => setTimeout(r, attese[tentativo]));
+      }
     }
   };
 
-  // Scarica l'audio e restituisce l'AudioBuffer pronto
+  // Scarica la voce con i tempi di ogni carattere: { buffer, fine } oppure null
   const fetchAudio = async (text) => {
     try {
-      const res = await fetch(`${BACKEND_URL}/api/speak`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
+      const res = await fetchConRiprova(`${BACKEND_URL}/api/voce`, { text });
       if (!res.ok) return null;
-      const arrayBuffer = await res.arrayBuffer();
+      const { audio, fine = [] } = await res.json();
       const ctx = audioCtxRef.current;
-      if (!ctx) return null;
+      if (!ctx || !audio) return null;
       if (ctx.state === "suspended") await ctx.resume();
-      return await ctx.decodeAudioData(arrayBuffer);
+      const binario = Uint8Array.from(atob(audio), c => c.charCodeAt(0));
+      const buffer = await ctx.decodeAudioData(binario.buffer);
+      return { buffer, fine };
     } catch(e) {
-      console.error("Errore fetch audio:", e);
+      console.error("Errore voce:", e);
       return null;
     }
   };
 
-  const playBuffer = (audioBuffer) => {
-    if (!audioBuffer || !audioCtxRef.current) return;
+  // Suona la voce; quando finisce da sola si chiama onEnd (non se viene fermata con stopAudio)
+  const playBuffer = (audioBuffer, onEnd) => {
+    if (!audioBuffer || !audioCtxRef.current) return false;
     stopAudio();
     const source = audioCtxRef.current.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(audioCtxRef.current.destination);
-    source.start(0);
+    source.onended = () => {
+      if (sourceRef.current !== source) return; // fermata da noi
+      sourceRef.current = null;
+      onEnd?.();
+    };
     sourceRef.current = source;
+    source.start(0);
+    return true;
   };
 
   // Completa istantaneamente l'animazione del testo in corso (se presente)
@@ -204,36 +221,54 @@ export default function App() {
     }
   };
 
-  // Rivela il testo progressivamente, calibrato sulla durata reale dell'audio
-  const revealText = (index, fullText, durationMs) => {
+  // Il testo scorre insieme alla voce: con i tempi di ElevenLabs parola per parola,
+  // altrimenti in proporzione alla durata. Si mostra sempre fino alla fine della parola in corso.
+  const revealText = (index, fullText, durationMs, fine = []) => {
     finishActiveReveal();
     if (!fullText) return;
     revealTargetRef.current = { index, text: fullText };
     const start = performance.now();
     const total = fullText.length;
+    const conTempi = fine.length > 0;
+    let ultimo = -1;
     revealIntervalRef.current = setInterval(() => {
       const elapsed = performance.now() - start;
-      const ratio = Math.min(elapsed / durationMs, 1);
-      const chars = Math.max(1, Math.ceil(total * ratio));
-      setMessages(prev => {
-        const copy = [...prev];
-        if (copy[index]) copy[index] = { ...copy[index], displayContent: fullText.slice(0, chars) };
-        return copy;
-      });
-      if (ratio >= 1) {
+      let chars;
+      if (conTempi) {
+        const t = elapsed / 1000;
+        chars = 0;
+        while (chars < fine.length && fine[chars] <= t) chars++;
+        if (chars >= fine.length) chars = total;
+      } else {
+        chars = Math.ceil(total * Math.min(elapsed / durationMs, 1));
+      }
+      while (chars < total && !/\s/.test(fullText[chars])) chars++;
+      chars = Math.max(1, chars);
+      if (chars !== ultimo) {
+        ultimo = chars;
+        setMessages(prev => {
+          const copy = [...prev];
+          if (copy[index]) copy[index] = { ...copy[index], displayContent: fullText.slice(0, chars) };
+          return copy;
+        });
+      }
+      if (chars >= total || elapsed > durationMs + 1500) {
         clearInterval(revealIntervalRef.current);
         revealIntervalRef.current = null;
         revealTargetRef.current = null;
+        if (chars < total) finishActiveReveal();
       }
     }, 35);
   };
 
   const callBackend = async (msgs) => {
-    const res = await fetch(`${BACKEND_URL}/api/chat`, {
-      method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ messages: msgs }),
-    });
-    if (!res.ok) throw new Error(`Errore server: ${res.status}`);
+    let res;
+    try {
+      res = await fetchConRiprova(`${BACKEND_URL}/api/chat`, { messages: msgs });
+    } catch(e) {
+      throw new Error("la connessione con la corte si è interrotta");
+    }
+    if (!res.ok) throw new Error(`errore del server (${res.status})`);
     return await res.json();
   };
 
@@ -242,12 +277,6 @@ export default function App() {
 
   const clearMicTimers = () => {
     clearTimeout(autoSendTimerRef.current); autoSendTimerRef.current = null;
-    clearTimeout(idleTimerRef.current); idleTimerRef.current = null;
-  };
-
-  const armIdleTimer = () => {
-    clearTimeout(idleTimerRef.current);
-    idleTimerRef.current = setTimeout(() => turnMicOff(), IDLE_MS);
   };
 
   // Ferma il riconoscimento senza spegnere l'intenzione del suddito (pausa)
@@ -266,6 +295,12 @@ export default function App() {
     pauseRecognition();
   };
 
+  const turnMicOn = () => {
+    restartTimesRef.current = [];
+    micOnRef.current = true;
+    setMicOn(true);
+  };
+
   const startRecognition = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR || !micOnRef.current || busyRef.current || finishedRef.current) return;
@@ -282,51 +317,43 @@ export default function App() {
 
     const recognition = new SR();
     recognition.lang = "it-IT";
-    recognition.continuous = !IS_ANDROID;
+    // Resta acceso per tutto il turno, anche su Android (ogni riaccensione fa un "bip")
+    recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     sessionTextRef.current = "";
 
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition) return;
-      // Si ricostruisce il testo da zero a ogni evento: niente accumuli
-      const finals = [];
-      let interim = "";
+      // Si ricostruisce tutto il detto a ogni evento: Android in modo continuo
+      // a volte ripete per intero i pezzi precedenti, e qui le ripetizioni si scartano
+      let testo = "";
       for (let i = 0; i < event.results.length; i++) {
-        const t = event.results[i][0].transcript.trim();
+        const t = (event.results[i][0].transcript || "").trim();
         if (!t) continue;
-        if (event.results[i].isFinal) finals.push(t);
-        else interim = t;
+        const tl = t.toLowerCase(), sl = testo.toLowerCase();
+        if (!testo || tl.startsWith(sl)) testo = t;
+        else if (sl.endsWith(tl) || sl.includes(tl)) continue;
+        else testo += " " + t;
       }
-      // Android a volte rimanda la frase intera allungata ("ciao", "ciao come stai"):
-      // si tiene solo la versione più lunga, e i doppioni identici si scartano
-      const collapsed = [];
-      for (const t of finals) {
-        const last = collapsed[collapsed.length - 1];
-        if (last && t.toLowerCase().startsWith(last.toLowerCase())) collapsed[collapsed.length - 1] = t;
-        else if (last && last.toLowerCase().startsWith(t.toLowerCase())) continue;
-        else collapsed.push(t);
-      }
-      sessionTextRef.current = collapsed.join(" ");
-      setInput(joinText(committedRef.current, sessionTextRef.current, interim));
+      sessionTextRef.current = testo;
+      setInput(joinText(committedRef.current, testo));
 
-      armIdleTimer();
+      // Ogni parola sposta in avanti la fine del turno
       clearTimeout(autoSendTimerRef.current);
-      if (!interim && joinText(committedRef.current, sessionTextRef.current)) {
-        autoSendTimerRef.current = setTimeout(() => {
-          const text = joinText(committedRef.current, sessionTextRef.current);
-          if (text) sendRef.current?.(text);
-        }, SILENCE_MS);
-      }
+      autoSendTimerRef.current = setTimeout(() => {
+        const text = joinText(committedRef.current, sessionTextRef.current);
+        if (text) sendRef.current?.(text);
+      }, SILENZIO_FINE_TURNO);
     };
 
     recognition.onerror = (event) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         turnMicOff();
-        setError("Il permesso per il microfono è stato negato.");
+        setError("Per parlare alla Regina devi consentire l'uso del microfono. Puoi anche scrivere qui sotto.");
       } else if (event.error === "network") {
         turnMicOff();
-        setError("Il riconoscimento vocale non è raggiungibile: controlla la connessione.");
+        setError("Il riconoscimento vocale non è raggiungibile: controlla la connessione, oppure scrivi qui sotto.");
       }
       // "no-speech" e "aborted": ci pensa onend a riprendere l'ascolto
     };
@@ -335,7 +362,7 @@ export default function App() {
       if (recognitionRef.current !== recognition) return; // sessione chiusa da noi
       recognitionRef.current = null;
       setIsListening(false);
-      // Il testo della sessione appena chiusa diventa definitivo, senza ripetere la coda
+      // Il browser si è spento da solo durante una pausa: il detto si conserva e si riprende
       const s = sessionTextRef.current;
       if (s && !committedRef.current.toLowerCase().endsWith(s.toLowerCase())) {
         committedRef.current = joinText(committedRef.current, s);
@@ -348,9 +375,27 @@ export default function App() {
 
     recognitionRef.current = recognition;
     setIsListening(true);
-    armIdleTimer();
     try { recognition.start(); }
     catch(e) { recognitionRef.current = null; setIsListening(false); }
+  };
+
+  // Il suddito riprende la parola: ascolto da capo (o da ciò che è già nel riquadro)
+  const resumeListening = (daQui = "") => {
+    clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null;
+    busyRef.current = false;
+    if (micOnRef.current && !finishedRef.current) {
+      committedRef.current = daQui;
+      sessionTextRef.current = "";
+      startRecognition();
+    }
+  };
+
+  // Tocco sul video della Regina mentre parla: la si interrompe e si passa all'ascolto
+  const interrompiRegina = () => {
+    if (!sourceRef.current) return;
+    stopAudio();
+    finishActiveReveal();
+    resumeListening();
   };
 
   const toggleListening = () => {
@@ -358,37 +403,31 @@ export default function App() {
     if (!SR) { setMicSupported(false); return; }
     if (micOnRef.current) { turnMicOff(); return; }
 
-    // Se la Regina sta ancora parlando, il suddito la interrompe
-    clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null;
-    stopAudio();
-    finishActiveReveal();
     unlockAudio();
     setError(null);
-    committedRef.current = input.trim();
-    restartTimesRef.current = [];
-    micOnRef.current = true;
-    setMicOn(true);
-    if (!loading) busyRef.current = false;
-    startRecognition();
+    turnMicOn();
+    // Se la Regina sta ancora parlando, il suddito la interrompe
+    if (sourceRef.current) { stopAudio(); finishActiveReveal(); }
+    if (!loading) resumeListening(input.trim());
   };
 
-  // Mentre la Regina risponde e parla il microfono è in pausa; poi riprende da solo
+  // Mentre la Regina risponde e parla il microfono è in pausa
   const beginBusy = () => {
     busyRef.current = true;
     clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null;
     pauseRecognition();
   };
 
-  const resumeAfter = (durationMs) => {
-    clearTimeout(resumeTimerRef.current);
-    resumeTimerRef.current = setTimeout(() => {
-      busyRef.current = false;
-      resumeTimerRef.current = null;
-      if (micOnRef.current && !finishedRef.current) {
-        committedRef.current = "";
-        startRecognition();
-      }
-    }, durationMs + 400);
+  // La Regina pronuncia la sua battuta; finita la voce, il suddito riprende la parola
+  const speakReply = (index, reply, audio) => {
+    if (audio && playBuffer(audio.buffer, () => { finishActiveReveal(); resumeListening(); })) {
+      revealText(index, reply, audio.buffer.duration * 1000, audio.fine);
+    } else {
+      // Senza voce il dialogo continua: il testo scorre e poi si torna ad ascoltare
+      const durationMs = Math.max(1500, reply.length * 45);
+      revealText(index, reply, durationMs);
+      resumeTimerRef.current = setTimeout(() => resumeListening(), durationMs + 300);
+    }
   };
 
   // ── Udienza ─────────────────────────────────────────────────────────────
@@ -396,27 +435,37 @@ export default function App() {
     unlockAudio();
     beginBusy();
     setError(null); setStarted(true); setLoading(true); setMessages([]); setFinished(false);
+    // Come in Socrate: il microfono è acceso dall'inizio, e il permesso si chiede subito
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      turnMicOn();
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach(t => t.stop());
+      } catch (err) {
+        if (err && err.name === "NotAllowedError") {
+          turnMicOff();
+          setError("Senza microfono puoi comunque scrivere alla Regina qui sotto.");
+        }
+      }
+    }
     const initialHistory = [{ role:"user", content:"Presentati e inizia l'udienza." }];
-    let durationMs = 0;
     try {
       const data = await callBackend(initialHistory);
-      if (!data.reply) {
-        setError("Errore: nessuna risposta dalla Regina");
-        return;
-      }
-      const buffer = await fetchAudio(data.reply);
+      if (!data.reply) throw new Error("la Regina è rimasta senza parole");
+      const audio = await fetchAudio(data.reply);
       setMessages([
         { role:"user", content:"Presentati e inizia l'udienza.", hidden:true },
         { role:"assistant", content:data.reply, displayContent:"" },
       ]);
-      playBuffer(buffer);
-      durationMs = buffer ? buffer.duration * 1000 : Math.max(1500, data.reply.length * 45);
-      revealText(1, data.reply, durationMs);
-    } catch(e) { setError(e.message); setStarted(false); }
-    finally {
       setLoading(false);
-      resumeAfter(durationMs);
-      setTimeout(() => inputRef.current?.focus(), 150);
+      speakReply(1, data.reply, audio);
+    } catch(e) {
+      setLoading(false);
+      turnMicOff();
+      busyRef.current = false;
+      setError(`La Regina non può ricevervi: ${e.message}. Riprovate tra poco.`);
+      setStarted(false);
     }
   };
 
@@ -426,33 +475,38 @@ export default function App() {
     beginBusy();
     committedRef.current = "";
     sessionTextRef.current = "";
+    stopAudio();
     finishActiveReveal();
     unlockAudio();
     setError(null);
     const userMsg = { role:"user", content:text };
     const historyForBackend = [...messages.filter(m => !m.hidden), userMsg]
       .map(({ role, content }) => ({ role, content }));
+    const previous = messages;
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput(""); setLoading(true);
-    let durationMs = 0;
     try {
       const data = await callBackend(historyForBackend);
-      const buffer = await fetchAudio(data.reply);
+      if (!data.reply) throw new Error("la Regina è rimasta senza parole");
+      const audio = await fetchAudio(data.reply);
       const assistantIndex = newMessages.length;
       setMessages([...newMessages, { role:"assistant", content:data.reply, displayContent:"" }]);
-      playBuffer(buffer);
-      durationMs = buffer ? buffer.duration * 1000 : Math.max(1500, data.reply.length * 45);
-      revealText(assistantIndex, data.reply, durationMs);
       if (data.isFinale) {
         finishedRef.current = true;
         setFinished(true);
         turnMicOff();
       }
-    } catch(e) { setError(e.message); }
-    finally {
       setLoading(false);
-      resumeAfter(durationMs);
+      speakReply(assistantIndex, data.reply, audio);
+    } catch(e) {
+      // La battuta rimasta senza risposta torna nel riquadro: basta toccare «Parla» per riprovare
+      setMessages(previous);
+      setInput(text);
+      setLoading(false);
+      setError(`La Regina non ha risposto: ${e.message}. Tocca «Parla» per riprovare.`);
+      resumeListening(text);
+    } finally {
       setTimeout(() => inputRef.current?.focus(), 150);
     }
   };
@@ -473,6 +527,7 @@ export default function App() {
 
   const resetDialog = () => {
     turnMicOff();
+    clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null;
     busyRef.current = false;
     finishedRef.current = false;
     committedRef.current = "";
@@ -536,7 +591,7 @@ export default function App() {
 
           {started && (
             <div style={{ display:"flex", justifyContent:"center", marginBottom:8, flexShrink:0 }}>
-              <video autoPlay loop muted playsInline style={{ width:"clamp(70px,14vw,110px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)" }}>
+              <video autoPlay loop muted playsInline onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(70px,14vw,110px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
                 <source src="/regina.mp4" type="video/mp4"/>
               </video>
             </div>
@@ -632,7 +687,7 @@ export default function App() {
 
         {started && !finished && (
           <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(20px,4vw,36px)", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:"0 0 12px 12px", flexShrink:0 }}>
-            <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); if (micOnRef.current) { committedRef.current = e.target.value; sessionTextRef.current = ""; } }} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? "Ti ascolto… quando taci, la frase parte da sola" : (micOn ? "Attendi che la Regina finisca…" : "Osa parlare alla Regina…")} rows={3}
+            <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); if (micOnRef.current) { committedRef.current = e.target.value; sessionTextRef.current = ""; } }} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? "Ti ascolto… quando hai finito tocca «Parla»" : (micOn ? "Sua Maestà parla… toccala per interromperla" : "Osa parlare alla Regina…")} rows={3}
               style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
               onBlur={e => e.target.style.borderColor="#8B1A1A"}
