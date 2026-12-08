@@ -310,6 +310,48 @@ app.post("/api/smascheramento", async (req, res) => {
   }
 });
 
+// Trascrizione della voce del suddito con ElevenLabs Scribe (circa 0,20 $ per ora di audio:
+// un turno di mezzo minuto costa meno di due millesimi di dollaro). L'audio arriva
+// così com'è dal registratore del browser e non viene salvato da nessuna parte.
+const MODELLI_TRASCRIZIONE = ["scribe_v3", "scribe_v2"];
+
+app.post("/api/trascrivi", express.raw({ type: () => true, limit: "15mb" }), async (req, res) => {
+  const audio = req.body;
+  if (!Buffer.isBuffer(audio) || audio.length < 1000) return res.status(400).json({ error: "Audio mancante" });
+  const tipo = String(req.headers["content-type"] || "audio/webm").split(";")[0];
+  const estensione = tipo.includes("mp4") ? "m4a" : tipo.includes("ogg") ? "ogg" : "webm";
+  try {
+    for (const modello of MODELLI_TRASCRIZIONE) {
+      const modulo = new FormData();
+      modulo.append("model_id", modello);
+      modulo.append("language_code", "it");
+      modulo.append("tag_audio_events", "false");
+      modulo.append("file", new Blob([audio], { type: tipo }), `voce.${estensione}`);
+      const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
+        method: "POST",
+        headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY },
+        body: modulo,
+      });
+      if (r.ok) {
+        const dati = await r.json();
+        const testo = String(dati.text || "").replace(/\s+/g, " ").trim();
+        console.log(`Trascrizione (${modello}): ${Math.round(audio.length / 1024)} KB, ${testo.length} caratteri`);
+        return res.json({ testo });
+      }
+      const dettaglio = await r.text().catch(() => "");
+      console.error(`Errore trascrizione ${modello}:`, r.status, dettaglio.slice(0, 300));
+      // un modello non riconosciuto: si prova il successivo; ogni altro errore si ferma qui
+      if (!(r.status === 400 || r.status === 422) || !/model/i.test(dettaglio)) {
+        return res.status(502).json({ error: `trascrizione non riuscita (${r.status})` });
+      }
+    }
+    res.status(502).json({ error: "nessun modello di trascrizione disponibile" });
+  } catch (error) {
+    console.error("Errore trascrizione:", error.message);
+    res.status(500).json({ error: "trascrizione non riuscita" });
+  }
+});
+
 if (require.main === module) {
   const PORT = process.env.PORT || 3002;
   app.listen(PORT, () => {
