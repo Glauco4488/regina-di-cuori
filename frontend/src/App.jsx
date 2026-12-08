@@ -53,7 +53,7 @@ const CardSuitsBackground = () => (
     {BACKGROUND_SUITS.map((s, i) => (
       <span key={i} style={{
         position:"absolute", top:s.top, left:s.left,
-        fontSize:s.size, color: s.suit % 2 === 0 ? "#8B1A1A" : "#D4AF37",
+        fontSize:s.size, color: s.suit === 3 ? "#D4AF37" : "#8B1A1A",
         opacity:0.16, transform:`rotate(${s.rot}deg)`,
         fontFamily:"Georgia, serif", userSelect:"none",
       }}>
@@ -110,7 +110,7 @@ const Smascheramento = ({ dati }) => (
     <div className="fire-title" style={{ fontSize:"clamp(18px,4.2vw,28px)", marginBottom:8 }}>Lo smascheramento</div>
     {dati.sintesi && <p style={{ margin:"6px 0 0", color:"#e8cdbb" }}>{dati.sintesi}</p>}
 
-    <Sezione titolo="♠ I trucchi della Regina">
+    <Sezione titolo="I trucchi della Regina">
       {dati.argomenti.length === 0 && <p style={{ color:"#8a6060", fontStyle:"italic" }}>Sua Maestà non ha costruito veri argomenti: ha soltanto decretato.</p>}
       {dati.argomenti.map((a, i) => (
         <Scheda key={i}>
@@ -122,7 +122,7 @@ const Smascheramento = ({ dati }) => (
       ))}
     </Sezione>
 
-    <Sezione titolo="♦ Le contraddizioni della Regina">
+    <Sezione titolo="Le contraddizioni della Regina">
       {dati.contraddizioni_regina.length === 0 && <p style={{ color:"#8a6060", fontStyle:"italic" }}>Questa volta Sua Maestà non ha cambiato le regole del gioco.</p>}
       {dati.contraddizioni_regina.map((c, i) => (
         <Scheda key={i}>
@@ -135,7 +135,7 @@ const Smascheramento = ({ dati }) => (
       ))}
     </Sezione>
 
-    <Sezione titolo="♥ Le tue contraddizioni">
+    <Sezione titolo="Le tue contraddizioni">
       {dati.contraddizioni_suddito.length === 0 && <p style={{ color:"#8a6060", fontStyle:"italic" }}>Il motore logico non ha trovato contraddizioni nelle tue parole.</p>}
       {dati.contraddizioni_suddito.map((c, i) => (
         <Scheda key={i}>
@@ -897,7 +897,7 @@ export default function App() {
 
           <div style={{ borderTop:"1px solid #3d0000", borderBottom:"1px solid #3d0000", marginBottom:8, flexShrink:0, padding:"clamp(6px,1.5vw,10px) 0", position:"relative" }}>
             <span className="fire-title" style={{ fontSize:"clamp(20px,4.5vw,40px)" }}>
-              ♥ &nbsp; Udienza Reale &nbsp; ♥
+              Udienza Reale
             </span>
             {started && (
               <div style={{ display:"flex", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:8 }}>
@@ -928,7 +928,7 @@ export default function App() {
                   <span style={{ color:"#8B3333" }}>Osa presentarti alla sua corte...</span>
                 </div>
                 <button onClick={startAudience} style={{ background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(14px,3.5vw,18px)", fontWeight:"bold", letterSpacing:2, padding:"clamp(12px,3vw,18px) clamp(28px,7vw,52px)", borderRadius:4, cursor:"pointer", fontFamily:ff, boxShadow:"0 0 20px rgba(212,175,55,0.2)" }}>
-                  ♥ &nbsp; Chiedi Udienza &nbsp; ♥
+                  Chiedi Udienza
                 </button>
                 <div style={{ color:"#3d1a1a", fontSize:"clamp(9px,1.8vw,11px)", fontStyle:"italic", textAlign:"center" }}>
                   Attenzione: potreste non avere la testa al termine dell'udienza.
@@ -993,7 +993,7 @@ export default function App() {
               )}
               <button onClick={() => sendMessage()} disabled={loading||!input.trim()}
                 style={{ background:loading||!input.trim()?"rgba(80,20,20,0.5)":"linear-gradient(135deg,#8B1A1A,#C0392B)", border:"1px solid #D4AF37", borderRadius:4, color:loading||!input.trim()?"#6b3333":"#D4AF37", fontSize:"clamp(13px,3vw,15px)", fontWeight:"bold", padding:"clamp(8px,1.8vw,10px) clamp(14px,3vw,22px)", cursor:loading||!input.trim()?"not-allowed":"pointer", fontFamily:ff, whiteSpace:"nowrap" }}>
-                ♥ Parla
+                Parla
               </button>
             </div>
           </div>
@@ -1008,7 +1008,7 @@ export default function App() {
               </button>
             )}
             <button onClick={resetDialog} style={{ background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:2, padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
-              ♥ &nbsp; Nuova Udienza &nbsp; ♥
+              Nuova Udienza
             </button>
           </div>
         )}
