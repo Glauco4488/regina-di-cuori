@@ -130,7 +130,7 @@ export default function App() {
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior:"smooth" }); }, [messages, loading]);
+  useEffect(() => { if (finished) bottomRef.current?.scrollIntoView({ behavior:"smooth" }); }, [finished]);
 
   useEffect(() => {
     if (!loading) return;
@@ -539,6 +539,9 @@ export default function App() {
 
   const visible = messages.filter(m => !m.hidden);
   const userCount = visible.filter(m => m.role === "user").length;
+  // Sottotitolo: solo l'ultima battuta della Regina (e, mentre medita, l'ultima del suddito)
+  const lastQueen = [...visible].reverse().find(m => m.role === "assistant");
+  const lastUser = [...visible].reverse().find(m => m.role === "user");
 
   return (
     <div style={{ height:"100vh", width:"100%", background:"radial-gradient(ellipse at center, #2a0000 0%, #0d0000 70%)", display:"flex", alignItems:"center", justifyContent:"center", padding:"clamp(10px,2vw,24px)", boxSizing:"border-box", fontFamily:ff }}>
@@ -575,23 +578,27 @@ export default function App() {
         <div style={{ position:"relative", zIndex:3, flex:1, display:"flex", flexDirection:"column", padding:"clamp(24px,4vw,40px) clamp(20px,4vw,36px) 0", minHeight:0 }}>
 
           <div style={{ textAlign:"center", marginBottom:"clamp(6px,1.5vw,10px)", flexShrink:0 }}>
+            {!started && (
             <div style={{ display:"flex", justifyContent:"center", alignItems:"center", marginBottom:6, gap:12 }}>
               <div style={{ filter:"drop-shadow(0 0 8px #D4AF37)" }}><CrownIcon/></div>
             </div>
+            )}
             <div style={{ fontSize:"clamp(20px,5vw,32px)", fontWeight:"bold", color:"#D4AF37", letterSpacing:3, textShadow:"0 0 20px rgba(212,175,55,0.5)", marginBottom:3 }}>La Regina di Cuori</div>
+            {!started && (<>
             <div style={{ color:"#8B3333", fontSize:"clamp(10px,2.5vw,13px)", fontStyle:"italic", letterSpacing:1 }}>♥ &nbsp; Sovrana Assoluta del Regno delle Carte &nbsp; ♥</div>
             <div style={{ display:"flex", alignItems:"center", gap:10, margin:"6px 0" }}>
               <div style={{ flex:1, height:1, background:"linear-gradient(to right,transparent,#8B1A1A)" }}/>
               <span style={{ color:"#D4AF37", fontSize:14 }}>♦</span>
               <div style={{ flex:1, height:1, background:"linear-gradient(to left,transparent,#8B1A1A)" }}/>
             </div>
+            </>)}
           </div>
 
           {error && <div style={{ marginBottom:8, background:"rgba(180,0,0,0.3)", border:"1px solid #C0392B", borderRadius:6, padding:"8px 14px", color:"#ff9999", fontSize:13, fontStyle:"italic", flexShrink:0 }}>⚠ {error}</div>}
 
           {started && (
             <div style={{ display:"flex", justifyContent:"center", marginBottom:8, flexShrink:0 }}>
-              <video autoPlay loop muted playsInline onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(70px,14vw,110px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
+              <video autoPlay loop muted playsInline onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(100px, min(24vw, 24vh), 210px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
                 <source src="/regina.mp4" type="video/mp4"/>
               </video>
             </div>
@@ -636,42 +643,20 @@ export default function App() {
               </div>
             )}
 
-            {started && loading && visible.length === 0 && (
-              <div style={{ display:"flex", flexDirection:"column", alignItems:"center", paddingTop:8 }}>
-                <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
-                  <span style={{ color:"#D4AF37", fontSize:12 }}>♥</span>
-                  <span style={{ fontSize:12, letterSpacing:1, color:"#D4AF37" }}>Sua Maestà</span>
-                </div>
-                <div style={{ padding:"12px 20px", background:"linear-gradient(135deg,rgba(139,26,26,0.22),rgba(80,0,0,0.28))", border:"1px solid rgba(212,175,55,0.2)", borderRadius:14, color:"#D4AF37", fontSize:24, letterSpacing:4 }}>{dots}</div>
-              </div>
-            )}
-
-            {visible.map((msg,i) => (
-              <div key={i} style={{ display:"flex", flexDirection:"column", alignItems:"center" }}>
-                {msg.role==="assistant" ? (
-                  <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
-                    <span style={{ color:"#D4AF37", fontSize:12 }}>♥</span>
-                    <span style={{ fontSize:12, letterSpacing:1, color:"#D4AF37" }}>Sua Maestà</span>
-                  </div>
-                ) : (
-                  <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
-                    <span style={{ fontSize:12, letterSpacing:1, color:"#6b5050" }}>Suddito</span>
-                    <span style={{ color:"#6b5050", fontSize:12 }}>♠</span>
+            {started && (
+              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:10, padding:"4px 0", textAlign:"center" }}>
+                {loading ? (<>
+                  {lastUser && (
+                    <div style={{ maxWidth:"85%", color:"#8a6060", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.6 }}>
+                      «{lastUser.content}»
+                    </div>
+                  )}
+                  <div style={{ color:"#D4AF37", fontSize:28, letterSpacing:6 }}>{dots}</div>
+                </>) : lastQueen && (
+                  <div style={{ maxWidth:"92%", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.6, textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
+                    {lastQueen.displayContent ?? lastQueen.content}
                   </div>
                 )}
-                <div style={{ maxWidth:"85%", padding:"clamp(10px,2.5vw,13px) clamp(12px,3vw,18px)", fontSize:"clamp(14px,3.5vw,16px)", lineHeight:1.8, borderRadius:14, background:msg.role==="assistant"?"linear-gradient(135deg,rgba(139,26,26,0.22),rgba(80,0,0,0.28))":"rgba(18,8,8,0.85)", border:msg.role==="assistant"?"1px solid rgba(212,175,55,0.2)":"1px solid rgba(80,40,40,0.55)", color:msg.role==="assistant"?"#f5e6d3":"#b08080", fontStyle:msg.role==="user"?"italic":"normal", textAlign:"center" }}>
-                  {msg.displayContent ?? msg.content}
-                </div>
-              </div>
-            ))}
-
-            {loading && visible.length > 0 && (
-              <div style={{ display:"flex", flexDirection:"column", alignItems:"center" }}>
-                <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:5 }}>
-                  <span style={{ color:"#D4AF37", fontSize:12 }}>♥</span>
-                  <span style={{ fontSize:12, letterSpacing:1, color:"#D4AF37" }}>Sua Maestà</span>
-                </div>
-                <div style={{ padding:"12px 20px", background:"linear-gradient(135deg,rgba(139,26,26,0.22),rgba(80,0,0,0.28))", border:"1px solid rgba(212,175,55,0.2)", borderRadius:14, color:"#D4AF37", fontSize:24, letterSpacing:4 }}>{dots}</div>
               </div>
             )}
 
