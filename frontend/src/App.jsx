@@ -223,19 +223,49 @@ export default function App() {
     return true;
   };
 
-  // Inizi delle frasi: dopo . ! ? … (con eventuali virgolette o parentesi) e uno spazio
-  const iniziFrasi = (text) => {
-    const inizi = [0];
-    const re = /[.!?…]+[»"”')]*\s+/g;
-    let m;
-    while ((m = re.exec(text))) if (m.index + m[0].length < text.length) inizi.push(m.index + m[0].length);
+  // Il sottotitolo è diviso in segmenti brevi, come al cinema: prima le frasi
+  // (dopo . ! ? …), poi, se una frase è lunga, ai segni , ; : e trattini, e in
+  // ultima istanza tra le parole. Ogni segmento sta in due righe circa.
+  const MAX_SEGMENTO = 80;
+  const iniziSegmenti = (text) => {
+    const inizi = [];
+    const frasi = [];
+    const reFrase = /[.!?…]+[»"”')]*\s+/g;
+    let da = 0, m;
+    while ((m = reFrase.exec(text))) {
+      const a = m.index + m[0].length;
+      if (a < text.length) { frasi.push([da, a]); da = a; }
+    }
+    frasi.push([da, text.length]);
+    for (const [a, b] of frasi) {
+      inizi.push(a);
+      if (b - a <= MAX_SEGMENTO) continue;
+      // pezzi della frase divisi alla punteggiatura interna
+      const tagli = [];
+      const reInterna = /[,;:—–]+[»"”')]*\s+/g;
+      reInterna.lastIndex = 0;
+      const frase = text.slice(a, b);
+      while ((m = reInterna.exec(frase))) tagli.push(a + m.index + m[0].length);
+      tagli.push(b);
+      let inizio = a, prec = a;
+      for (const t of tagli) {
+        if (t - inizio > MAX_SEGMENTO && prec > inizio) { inizi.push(prec); inizio = prec; }
+        // un pezzo da solo ancora troppo lungo: si taglia tra le parole
+        while (t - inizio > MAX_SEGMENTO * 1.4) {
+          let k = text.lastIndexOf(" ", inizio + MAX_SEGMENTO);
+          if (k <= inizio) k = text.indexOf(" ", inizio + MAX_SEGMENTO);
+          if (k < 0 || k >= t) break;
+          inizi.push(k + 1); inizio = k + 1;
+        }
+        prec = t;
+      }
+    }
     return inizi;
   };
-  // Il sottotitolo mostra solo la frase in corso: da dove comincia fino a ciò che è già stato detto
+  // Il sottotitolo mostra solo il segmento in corso, fino a ciò che è già stato pronunciato
   const fraseInCorso = (text, n) => {
-    const inizi = iniziFrasi(text);
     let inizio = 0;
-    for (const i of inizi) if (i <= n) inizio = i;
+    for (const i of iniziSegmenti(text)) if (i < n) inizio = i;
     return text.slice(inizio, n).trim();
   };
 
@@ -699,7 +729,7 @@ export default function App() {
             )}
           </div>
 
-          <div style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:8 }}>
+          <div style={{ flex:1, overflowY: started && !finished ? "hidden" : "auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:8 }}>
 
             {!started && !loading && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:"clamp(12px,2.5vw,20px)", padding:"clamp(4px,1vw,12px) 0" }}>
@@ -728,13 +758,13 @@ export default function App() {
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:10, padding:"4px 0", textAlign:"center" }}>
                 {loading ? (<>
                   {lastUser && (
-                    <div style={{ maxWidth:"85%", color:"#8a6060", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.6 }}>
+                    <div style={{ maxWidth:"85%", color:"#8a6060", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.6, display:"-webkit-box", WebkitLineClamp:3, WebkitBoxOrient:"vertical", overflow:"hidden" }}>
                       «{lastUser.content}»
                     </div>
                   )}
                   <div style={{ color:"#D4AF37", fontSize:28, letterSpacing:6 }}>{dots}</div>
                 </>) : lastQueen && (
-                  <div style={{ maxWidth:"92%", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.6, textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
+                  <div style={{ maxWidth:"92%", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.5, maxHeight:"4.6em", overflow:"hidden", textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
                     {lastQueen.displayContent ?? lastQueen.content}
                   </div>
                 )}
