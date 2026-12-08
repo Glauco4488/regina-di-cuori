@@ -3,21 +3,60 @@ import { unisci, ricomponi, senzaRipetizioni } from "./voce";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3002";
 
-// Cornice blu navy in rilievo, a tinte piene (senza sfumature), con gli spigoli
-// tagliati a 45 gradi come una cornice vera: luce dall'alto a sinistra, quindi
-// lato alto e sinistro chiari, lato destro e basso scuri; fili scuri ai due bordi
-const T = 7; // spessore della fascia
+// Cornice vittoriana leggera: doppio filetto con angoli rientranti ad arco,
+// perlinatura tra i due filetti, un piccolo fregio di foglie in ogni angolo
+// e un fregio al centro dei lati alto e basso. Solo linee sottili.
+const CORNICE = (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("cornice") === "oro")
+  ? { linea:"#B8963E", fregio:"#C9A54E", perle:"#B8963E" }
+  : { linea:"#3F5C96", fregio:"#5C7CBA", perle:"#4D6BA8" };
+
+// Un filetto rettangolare con gli angoli rientranti ad arco (raggio r)
+const filetto = (w, h, d, r) =>
+  `M ${d + r},${d} H ${w - d - r} A ${r} ${r} 0 0 0 ${w - d},${d + r} V ${h - d - r} A ${r} ${r} 0 0 0 ${w - d - r},${h - d} H ${d + r} A ${r} ${r} 0 0 0 ${d},${h - d - r} V ${d + r} A ${r} ${r} 0 0 0 ${d + r},${d} Z`;
+
+// Fregio d'angolo: tre foglie sottili e un bottone, rivolti verso l'interno
+const FregioAngolo = ({ x, y, sx, sy, c }) => (
+  <g transform={`translate(${x},${y}) scale(${sx * 0.8},${sy * 0.8})`} fill="none" stroke={c} strokeWidth="1.1" strokeLinecap="round">
+    <path d="M 0,0 C 6,2 10,6 12,12"/>
+    <path d="M 12,12 C 10,6 14,3 20,4 C 15,6 13,9 12,12"/>
+    <path d="M 12,12 C 6,10 3,14 4,20 C 6,15 9,13 12,12"/>
+    <path d="M 12,12 C 16,16 19,17 22,22"/>
+    <circle cx="13.5" cy="13.5" r="1.4" fill={c}/>
+    <path d="M 22,4 C 30,3 36,6 40,4"/>
+    <path d="M 4,22 C 3,30 6,36 4,40"/>
+  </g>
+);
+
+// Fregio centrale: due volute simmetriche e una piccola losanga
+const FregioCentro = ({ x, y, sy, c }) => (
+  <g transform={`translate(${x},${y}) scale(1,${sy})`} fill="none" stroke={c} strokeWidth="0.9" strokeLinecap="round">
+    <path d="M -46,0 C -34,0 -26,7 -16,4 C -10,2 -9,-3 -13,-4 C -16,-5 -18,-2 -16,0"/>
+    <path d="M 46,0 C 34,0 26,7 16,4 C 10,2 9,-3 13,-4 C 16,-5 18,-2 16,0"/>
+    <path d="M 0,-3.5 L 4,1 L 0,5.5 L -4,1 Z" fill={c}/>
+  </g>
+);
+
 const VictorianFrame = ({ width: w, height: h }) => {
-  const o = 1, i = o + T;
+  const c = CORNICE, d1 = 4, d2 = 11, r = 14;
+  // perlinatura lungo i quattro lati, tra i due filetti, lasciando liberi angoli e fregi
+  const perle = [];
+  const m = (d1 + d2) / 2, passo = 7, libero = 54;
+  for (let x = libero; x < w - libero; x += passo) {
+    if (Math.abs(x - w / 2) > 56) { perle.push([x, m]); perle.push([x, h - m]); }
+  }
+  for (let y = libero; y < h - libero; y += passo) { perle.push([m, y]); perle.push([w - m, y]); }
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h}
       style={{ position:"absolute", top:0, left:0, pointerEvents:"none", zIndex:5 }}>
-      <polygon points={`${o},${o} ${w-o},${o} ${w-i},${i} ${i},${i}`} fill="#4A6AA6"/>
-      <polygon points={`${o},${o} ${i},${i} ${i},${h-i} ${o},${h-o}`} fill="#3A5790"/>
-      <polygon points={`${w-o},${o} ${w-o},${h-o} ${w-i},${h-i} ${w-i},${i}`} fill="#1D2E57"/>
-      <polygon points={`${o},${h-o} ${i},${h-i} ${w-i},${h-i} ${w-o},${h-o}`} fill="#121E3C"/>
-      <rect x={o} y={o} width={w-2*o} height={h-2*o} fill="none" stroke="#08101F" strokeWidth="1"/>
-      <rect x={i} y={i} width={w-2*i} height={h-2*i} fill="none" stroke="#08101F" strokeWidth="1"/>
+      <path d={filetto(w, h, d1, r)} fill="none" stroke={c.linea} strokeWidth="1.6"/>
+      <path d={filetto(w, h, d2, r - 4)} fill="none" stroke={c.linea} strokeWidth="0.8"/>
+      {perle.map(([x, y], k) => <circle key={k} cx={x} cy={y} r="0.9" fill={c.perle} opacity="0.75"/>)}
+      <FregioAngolo x={d2 + 3} y={d2 + 3} sx={1} sy={1} c={c.fregio}/>
+      <FregioAngolo x={w - d2 - 3} y={d2 + 3} sx={-1} sy={1} c={c.fregio}/>
+      <FregioAngolo x={d2 + 3} y={h - d2 - 3} sx={1} sy={-1} c={c.fregio}/>
+      <FregioAngolo x={w - d2 - 3} y={h - d2 - 3} sx={-1} sy={-1} c={c.fregio}/>
+      <FregioCentro x={w / 2} y={m} sy={1} c={c.fregio}/>
+      <FregioCentro x={w / 2} y={h - m} sy={-1} c={c.fregio}/>
     </svg>
   );
 };
@@ -972,7 +1011,7 @@ export default function App() {
         </div>
 
         {started && !finished && (
-          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(22px,4vw,36px) 18px", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:0, flexShrink:0 }}>
+          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(26px,4vw,36px) 34px", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:0, flexShrink:0 }}>
             <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); if (micOnRef.current) { committedRef.current = e.target.value; sessionTextRef.current = ""; } }} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? "Ti ascolto… quando hai finito tocca «Parla»" : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per continuare a parlare") : "Osa parlare alla Regina…")} rows={3}
               style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
@@ -996,7 +1035,7 @@ export default function App() {
 
 
         {started && finished && (
-          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(22px,4vw,36px) 18px", background:"rgba(8,0,0,0.9)", display:"flex", justifyContent:"center", flexWrap:"wrap", gap:10, borderRadius:0, flexShrink:0 }}>
+          <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(26px,4vw,36px) 34px", background:"rgba(8,0,0,0.9)", display:"flex", justifyContent:"center", flexWrap:"wrap", gap:10, borderRadius:0, flexShrink:0 }}>
             {(!smasch || smasch.errore) && (
               <button onClick={() => chiediSmascheramento()} style={{ background:"linear-gradient(135deg,#3a0a0a,#6b1a1a 50%,#3a0a0a)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:1, padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
                 🔍 Smascheramento
