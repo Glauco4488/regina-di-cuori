@@ -68,7 +68,7 @@ const CrownIcon = () => (
 );
 
 // Semi delle carte sparsi come sfondo dentro la cornice principale
-const CARD_SUITS = ["♠", "♦", "♦", "♣"]; // nessun cuore
+const CARD_SUITS = ["♠", "♥", "♦", "♣"];
 const BACKGROUND_SUITS = [
   { suit:0, top:"4%",  left:"6%",  size:70,  rot:-18 },
   { suit:1, top:"12%", left:"88%", size:56,  rot:22 },
