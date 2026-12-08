@@ -6,9 +6,8 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3002";
 // Cornice vittoriana leggera: doppio filetto con angoli rientranti ad arco,
 // perlinatura tra i due filetti, un piccolo fregio di foglie in ogni angolo
 // e un fregio al centro dei lati alto e basso. Solo linee sottili.
-const CORNICE = (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("cornice") === "oro")
-  ? { linea:"#B8963E", fregio:"#C9A54E", perle:"#B8963E" }
-  : { linea:"#3F5C96", fregio:"#5C7CBA", perle:"#4D6BA8" };
+// Oro antico smorzato, in armonia con la corona e i titoli
+const CORNICE = { linea:"#B8963E", fregio:"#C9A54E", perle:"#B8963E" };
 
 // Un filetto rettangolare con gli angoli rientranti ad arco (raggio r)
 const filetto = (w, h, d, r) =>
