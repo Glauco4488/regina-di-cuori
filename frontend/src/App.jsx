@@ -3,6 +3,9 @@ import { senzaRipetizioni } from "./voce";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3002";
 
+// Riconoscimento vocale del browser, come in Socrate (gratuito; funziona bene su Chrome)
+const Riconoscimento = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+
 // Cornice vittoriana leggera: doppio filetto con angoli rientranti ad arco,
 // perlinatura tra i due filetti, un piccolo fregio di foglie in ogni angolo
 // e un fregio al centro dei lati alto e basso. Solo linee sottili.
@@ -216,8 +219,7 @@ export default function App() {
   const [micOn, setMicOn] = useState(false);             // il suddito ha acceso il microfono
   const [micSupported, setMicSupported] = useState(true);
   const [parlando, setParlando] = useState(false);       // il suddito sta parlando (voce rilevata)
-  const [livello, setLivello] = useState(0);             // volume della voce, per il pulsante
-  const [trascrivendo, setTrascrivendo] = useState(false);
+  const [sentito, setSentito] = useState("");            // ciò che la Regina sta sentendo
   const [congedato, setCongedato] = useState(false);
   const [smasch, setSmasch] = useState(null);             // null | "attesa" | dati | { errore }      // il suddito è uscito con «Esci»
 
@@ -226,14 +228,11 @@ export default function App() {
   const inputRef = useRef(null);
   const audioCtxRef = useRef(null);
   const sourceRef = useRef(null);
-  const recorderRef = useRef(null);        // registratore del turno in corso
-  const streamRef = useRef(null);          // microfono aperto
-  const sorgenteMicRef = useRef(null);
-  const vadRef = useRef(null);             // misura periodica del volume
-  const pezziRef = useRef([]);
-  const parlatoRef = useRef(false);
-  const trascrivendoRef = useRef(false);
-  const aperturaRef = useRef(false);
+  const recogRef = useRef(null);           // riconoscimento vocale in corso
+  const accumulatoRef = useRef("");        // detto del turno, pezzi già chiusi
+  const bufferRef = useRef("");            // detto del pezzo in corso
+  const fineTurnoRef = useRef(false);      // il turno si sta chiudendo
+  const finaleTurnoRef = useRef(false);    // ...con «Concludi»
   const revealIntervalRef = useRef(null);
   const revealTargetRef = useRef(null);
   // Microfono
@@ -253,18 +252,14 @@ export default function App() {
 
   // Come in Socrate: il turno del suddito si chiude quando tocca «Parla» oppure dopo
   // un lungo silenzio, che lascia il tempo di pensare senza spedire la frase a metà
-  const SILENZIO_DOPO_PAROLA = 4000;   // dopo aver parlato, 4 secondi di silenzio chiudono il turno
-  const REGISTRAZIONE_MAX = 120000;    // un turno non supera i due minuti
-  // Su Android l'ascolto continuo non è affidabile (dopo gli aggiornamenti di sistema può
-  // non restituire nulla): lì si ascolta una frase alla volta e il microfono si riaccende
-  // da solo dopo ogni frase, come nella versione che sul telefono ha sempre funzionato
+  const SILENZIO_FINE_TURNO = 15000;  // il tempo di pensare (si chiude prima con «Parla»)
   // Protezione dei costi: se per due minuti nessuno parla, il microfono si spegne da solo
   const MICROFONO_INATTIVO = 120000;
   // Lo sguardo, come in Socrate: un'occhiata all'inizio e poi una ogni tot risposte del suddito
   const RISPOSTE_PER_OCCHIATA = 3;
 
   useEffect(() => {
-    setMicSupported(!!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder));
+    setMicSupported(!!Riconoscimento);
   }, []);
 
   useEffect(() => { finishedRef.current = finished; }, [finished]);
@@ -274,8 +269,10 @@ export default function App() {
     micOnRef.current = false;
     clearTimeout(autoSendTimerRef.current);
     clearTimeout(resumeTimerRef.current);
-    try { recorderRef.current?.stop(); } catch(e) {}
-    streamRef.current?.getTracks().forEach(t => t.stop());
+    clearTimeout(idleTimerRef.current);
+    const r = recogRef.current;
+    recogRef.current = null;
+    if (r) { r.onend = null; try { r.abort(); } catch(e) {} }
   }, []);
 
   useEffect(() => {
@@ -515,11 +512,11 @@ export default function App() {
   };
 
   // ── Microfono ───────────────────────────────────────────────────────────
-  // Il microfono registra la voce del suddito per tutto il suo turno, senza mai
-  // riaccendersi (niente "bip", niente parole perse), e capisce da solo quando
-  // si parla misurando il volume rispetto al rumore di fondo. A fine turno la
-  // registrazione va al server, che la fa trascrivere a ElevenLabs (Scribe).
-  // Si invia solo l'audio di un turno in cui il suddito ha davvero parlato.
+  // Come in Socrate: ascolta il riconoscimento vocale del browser (gratuito; va bene
+  // su Chrome), che resta acceso per tutto il turno del suddito. Se Chrome lo spegne
+  // da sé durante una pausa, il detto fin lì si conserva e l'ascolto riparte.
+  // Il turno si chiude quando il suddito tocca «Parla» oppure dopo un lungo silenzio.
+  // Nessun audio va più al server: niente trascrizione a pagamento.
 
   const clearMicTimers = () => {
     clearTimeout(autoSendTimerRef.current); autoSendTimerRef.current = null;
@@ -534,27 +531,27 @@ export default function App() {
     }, MICROFONO_INATTIVO);
   };
 
-  // Chiude registratore, misura del volume e microfono. Se scarta, l'audio si butta.
-  const chiudiRegistrazione = (scarta = true) => {
-    clearInterval(vadRef.current); vadRef.current = null;
-    const rec = recorderRef.current;
-    recorderRef.current = null;
-    if (rec) {
-      if (scarta) rec.ondataavailable = null;
-      if (scarta) rec.onstop = null;
-      try { if (rec.state !== "inactive") rec.stop(); } catch(e) {}
+  // Il detto del turno fin qui: i pezzi già chiusi più quello in corso
+  const dettoFinora = () => [accumulatoRef.current, bufferRef.current].map(x => (x || "").trim()).filter(Boolean).join(" ");
+
+  // Spegne il riconoscimento senza consegnare nulla
+  const chiudiAscolto = () => {
+    const r = recogRef.current;
+    recogRef.current = null;
+    if (r) {
+      r.onend = null; r.onresult = null; r.onerror = null;
+      try { r.abort(); } catch(e) {}
     }
-    if (sorgenteMicRef.current) { try { sorgenteMicRef.current.disconnect(); } catch(e) {} sorgenteMicRef.current = null; }
-    if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; }
     setIsListening(false);
-    setParlando(false);
-    setLivello(0);
   };
 
   // Ferma l'ascolto senza spegnere l'intenzione del suddito (pausa: la Regina parla)
   const pauseRecognition = () => {
     clearMicTimers();
-    chiudiRegistrazione(true);
+    chiudiAscolto();
+    accumulatoRef.current = ""; bufferRef.current = "";
+    fineTurnoRef.current = false; finaleTurnoRef.current = false;
+    setSentito(""); setParlando(false);
   };
 
   const turnMicOff = () => {
@@ -569,131 +566,94 @@ export default function App() {
     setMicOn(true);
   };
 
-  const formatoAudio = () => {
-    const candidati = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
-    return candidati.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
-  };
-
-  const startRecognition = async () => {
-    if (!micOnRef.current || busyRef.current || finishedRef.current) return;
-    if (recorderRef.current || trascrivendoRef.current || aperturaRef.current) return;
-    aperturaRef.current = true;
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true } });
-    } catch (err) {
-      aperturaRef.current = false;
-      turnMicOff();
-      setError(err && err.name === "NotAllowedError"
-        ? "Per parlare alla Regina devi consentire l'uso del microfono. Puoi anche scrivere qui sotto."
-        : "Il microfono non è disponibile: forse lo sta usando un'altra app. Chiudila e tocca il microfono.");
-      return;
+  const startRecognition = (riprendi = false) => {
+    if (!micOnRef.current || busyRef.current || finishedRef.current || !Riconoscimento) return;
+    if (recogRef.current) return;
+    if (!riprendi) {
+      accumulatoRef.current = "";
+      fineTurnoRef.current = false; finaleTurnoRef.current = false;
+      setSentito(""); setParlando(false);
     }
-    aperturaRef.current = false;
-    // Nel frattempo la situazione può essere cambiata (la Regina parla, udienza chiusa…)
-    if (!micOnRef.current || busyRef.current || finishedRef.current || recorderRef.current) {
-      stream.getTracks().forEach(t => t.stop());
-      return;
-    }
-    streamRef.current = stream;
-
-    // Misura del volume
-    const ctx = audioCtxRef.current;
-    let analizzatore = null, campioni = null;
-    if (ctx) {
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
-      sorgenteMicRef.current = ctx.createMediaStreamSource(stream);
-      analizzatore = ctx.createAnalyser();
-      analizzatore.fftSize = 1024;
-      sorgenteMicRef.current.connect(analizzatore);
-      campioni = new Uint8Array(analizzatore.fftSize);
-    }
-
-    const tipo = formatoAudio();
-    const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
-    const pezzi = [];
-    rec.ondataavailable = (e) => { if (e.data && e.data.size) pezzi.push(e.data); };
-    recorderRef.current = rec;
-    rec.start(250);
-
-    const inizio = Date.now();
-    let fondo = 0.01, voceMs = 0, ultimaVoce = Date.now(), parlato = false;
-    setIsListening(true);
-    armIdleTimer();
-
-    vadRef.current = setInterval(() => {
-      if (recorderRef.current !== rec) return;
-      let livello = 0;
-      if (analizzatore) {
-        analizzatore.getByteTimeDomainData(campioni);
-        let somma = 0;
-        for (let i = 0; i < campioni.length; i++) { const v = (campioni[i] - 128) / 128; somma += v * v; }
-        livello = Math.sqrt(somma / campioni.length);
-      }
-      const soglia = Math.max(0.018, fondo * 2.8);
-      const ora = Date.now();
-      if (livello > soglia) {
-        voceMs += 100; ultimaVoce = ora; armIdleTimer();
-        if (!parlato && voceMs >= 300) { parlato = true; parlatoRef.current = true; setParlando(true); }
-      } else {
-        fondo = fondo * 0.95 + livello * 0.05; // il rumore di fondo si aggiorna solo nel silenzio
-      }
-      setLivello(Math.min(1, livello * 6));
-      // Fine del turno: dopo aver parlato, qualche secondo di silenzio
-      if (parlato && ora - ultimaVoce > SILENZIO_DOPO_PAROLA) { concludiTurno(); return; }
-      // Turno troppo lungo: si chiude comunque
-      if (ora - inizio > REGISTRAZIONE_MAX) { concludiTurno(); return; }
-      // Nessuno ha ancora parlato: si ricomincia la registrazione, per non accumulare silenzio
-      if (!parlato && ora - inizio > 20000) { chiudiRegistrazione(true); startRecognition(); }
-    }, 100);
-
-    parlatoRef.current = false;
-    pezziRef.current = pezzi;
-  };
-
-  // Chiude il turno: la registrazione va trascritta e la frase parte.
-  // finale: con «Concludi», dopo la trascrizione la Regina pronuncia la sentenza.
-  const concludiTurno = (finale = false) => {
-    const rec = recorderRef.current;
-    const parlato = parlatoRef.current;
-    const pezzi = pezziRef.current;
-    const scritto = input.trim();
-    if (!rec || !parlato) {
-      // Niente voce da trascrivere: parte ciò che è scritto (o la sola chiusura)
-      pauseRecognition();
-      if (finale) { sendRef.current?.(scritto, true); return; }
-      if (scritto) { sendRef.current?.(scritto); return; }
-      startRecognition();
-      return;
-    }
-    const tipo = rec.mimeType || formatoAudio() || "audio/webm";
-    clearInterval(vadRef.current); vadRef.current = null;
-    trascrivendoRef.current = true;
-    setTrascrivendo(true);
-    rec.onstop = async () => {
-      chiudiRegistrazione(false);
-      const audio = new Blob(pezzi, { type: tipo });
-      const udienza = udienzaRef.current;
+    const r = new Riconoscimento();
+    r.lang = "it-IT";
+    r.continuous = true;      // resta acceso per tutto il turno
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    bufferRef.current = "";
+    r.onresult = (e) => {
+      // Si ricostruisce tutto il detto a ogni evento: Android in modo continuo
+      // a volte ripete per intero i pezzi precedenti, e qui le ripetizioni si scartano
       let testo = "";
-      try {
-        const res = await fetch(`${BACKEND_URL}/api/trascrivi`, { method:"POST", headers:{ "Content-Type": tipo }, body: audio });
-        const dati = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(dati.error || `errore del server (${res.status})`);
-        testo = (dati.testo || "").trim();
-      } catch (e) {
-        trascrivendoRef.current = false; setTrascrivendo(false);
-        if (udienza !== udienzaRef.current) return;
-        setError(`Non sono riuscita a trascrivere: ${e instanceof TypeError ? "la connessione si è interrotta" : e.message}. Ripeti, oppure scrivi qui sotto.`);
-        startRecognition();
-        return;
+      for (let i = 0; i < e.results.length; i++) {
+        const t = (e.results[i][0].transcript || "").trim();
+        if (!t) continue;
+        const tl = t.toLowerCase(), sl = testo.toLowerCase();
+        if (!testo || tl.startsWith(sl)) testo = t;
+        else if (sl.endsWith(tl) || sl.includes(tl)) continue;
+        else testo += " " + t;
       }
-      trascrivendoRef.current = false; setTrascrivendo(false);
-      if (udienza !== udienzaRef.current) return;
-      const frase = [scritto, testo].filter(Boolean).join(" ");
-      if (!frase && !finale) { startRecognition(); return; }
-      sendRef.current?.(frase, finale);
+      bufferRef.current = testo;
+      const d = dettoFinora();
+      setSentito(d);
+      setParlando(!!d);
+      armIdleTimer();
+      // Ogni parola sposta in avanti la fine del turno
+      clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = setTimeout(() => concludiTurno(), SILENZIO_FINE_TURNO);
     };
-    try { rec.stop(); } catch(e) { rec.onstop(); }
+    r.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        turnMicOff();
+        setError("Per parlare alla Regina devi consentire l'uso del microfono. Puoi anche scrivere qui sotto.");
+      }
+      // 'no-speech' e 'aborted' sono normali: si riprova all'evento onend
+    };
+    r.onend = () => {
+      if (recogRef.current !== r) return;
+      recogRef.current = null;
+      setIsListening(false);
+      accumulatoRef.current = dettoFinora();
+      bufferRef.current = "";
+      if (fineTurnoRef.current) { consegnaTurno(); return; }
+      if (!micOnRef.current || busyRef.current || finishedRef.current) return;
+      // Il browser si è spento da solo durante una pausa: si riprende senza perdere nulla
+      setTimeout(() => startRecognition(true), 250);
+    };
+    try {
+      r.start();
+      recogRef.current = r;
+      setIsListening(true);
+      armIdleTimer();
+    } catch(e) { /* già avviato */ }
+  };
+
+  // Consegna il turno: ciò che è scritto più ciò che è stato detto.
+  // finale: con «Concludi» la Regina pronuncia poi la sentenza.
+  const consegnaTurno = (finale = finaleTurnoRef.current) => {
+    const detto = dettoFinora();
+    const scritto = (inputRef.current?.value || "").trim();
+    clearMicTimers();
+    accumulatoRef.current = ""; bufferRef.current = "";
+    fineTurnoRef.current = false; finaleTurnoRef.current = false;
+    setSentito(""); setParlando(false);
+    const frase = [scritto, detto].filter(Boolean).join(" ");
+    if (finale) { sendRef.current?.(frase, true); return; }
+    if (frase) { sendRef.current?.(frase); return; }
+    startRecognition();
+  };
+
+  // Chiude il turno («Parla», «Concludi» o lungo silenzio): la consegna avviene
+  // quando il riconoscimento si è fermato, così l'ultima parola non va persa
+  const concludiTurno = (finale = false) => {
+    clearTimeout(autoSendTimerRef.current); autoSendTimerRef.current = null;
+    const r = recogRef.current;
+    if (r) {
+      fineTurnoRef.current = true;
+      finaleTurnoRef.current = finale;
+      try { r.stop(); } catch(e) { recogRef.current = null; consegnaTurno(finale); }
+      return;
+    }
+    consegnaTurno(finale);
   };
 
   // Il suddito riprende la parola
@@ -722,10 +682,10 @@ export default function App() {
     if (!loading) resumeListening();
   };
 
-  // «Parla»: se il suddito sta parlando al microfono, il turno si chiude e si trascrive;
+  // «Parla»: se il suddito sta parlando al microfono, il turno si chiude;
   // altrimenti parte ciò che ha scritto
   const premiParla = () => {
-    if (recorderRef.current) concludiTurno();
+    if (recogRef.current || dettoFinora()) concludiTurno();
     else sendMessage();
   };
 
@@ -758,7 +718,7 @@ export default function App() {
     beginBusy();
     setError(null); setStarted(true); setLoading(true); setMessages([]); setFinished(false);
     // Come in Socrate: il microfono è acceso dall'inizio, e il permesso si chiede subito
-    if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+    if (Riconoscimento && navigator.mediaDevices?.getUserMedia) {
       turnMicOn();
       try {
         const s = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -861,8 +821,8 @@ export default function App() {
   // «Concludi»: la Regina pronuncia la sentenza; lo smascheramento si avvia poi col suo pulsante.
   // Ciò che il suddito stava dicendo diventa la sua ultima battuta.
   const concludi = () => {
-    if (loading || finishedRef.current || trascrivendoRef.current) return;
-    if (recorderRef.current) { concludiTurno(true); return; }
+    if (loading || finishedRef.current) return;
+    if (recogRef.current || dettoFinora()) { concludiTurno(true); return; }
     sendMessage(input.trim(), true);
   };
 
@@ -1046,7 +1006,11 @@ export default function App() {
                     </div>
                   )}
                   <div style={{ color:"#D4AF37", fontSize:28, letterSpacing:6 }}>{dots}</div>
-                </>) : lastQueen && (
+                </>) : sentito ? (
+                  <div style={{ maxWidth:"85%", color:"#c9a8a0", fontStyle:"italic", fontSize:"clamp(14px,3.2vw,17px)", lineHeight:1.6, display:"-webkit-box", WebkitLineClamp:4, WebkitBoxOrient:"vertical", overflow:"hidden" }}>
+                    «{sentito}»
+                  </div>
+                ) : lastQueen && (
                   <div style={{ maxWidth:"80%", padding:"0 8px", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.5, maxHeight:"4.6em", overflow:"hidden", textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
                     {lastQueen.displayContent ?? lastQueen.content}
                   </div>
@@ -1077,7 +1041,7 @@ export default function App() {
 
         {started && !finished && (
           <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(26px,4vw,36px) 34px", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:0, flexShrink:0 }}>
-            <textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading || trascrivendo} placeholder={trascrivendo ? "Trascrivo le tue parole…" : isListening ? (parlando ? "Ti ascolto… quando hai finito tocca «Parla»" : "Ti ascolto: parla pure") : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per parlare") : "Osa parlare alla Regina…")} rows={3}
+            <textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading} placeholder={isListening ? (parlando ? "Ti ascolto… quando hai finito tocca «Parla»" : "Ti ascolto: parla pure") : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per parlare") : "Osa parlare alla Regina…")} rows={3}
               style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
               onBlur={e => e.target.style.borderColor="#8B1A1A"}
@@ -1086,11 +1050,11 @@ export default function App() {
               {micSupported && (
                 <button onClick={toggleListening}
                   title={!micOn ? "Accendi il microfono" : "Spegni il microfono"}
-                  style={{ background: micOn ? "linear-gradient(135deg,#C0392B,#8B1A1A)" : "rgba(80,20,20,0.5)", border:"1px solid #D4AF37", borderRadius:4, color:"#D4AF37", fontSize:"clamp(15px,3.5vw,18px)", padding:"clamp(8px,1.8vw,10px) clamp(12px,2.5vw,16px)", cursor:"pointer", fontFamily:ff, boxShadow: isListening ? `0 0 ${8 + Math.round(livello * 26)}px rgba(212,175,55,${0.35 + livello * 0.6})` : (micOn ? "0 0 10px rgba(192,57,43,0.6)" : "none"), transition:"box-shadow 0.1s", opacity: micOn && !isListening ? 0.75 : 1 }}>
+                  style={{ background: micOn ? "linear-gradient(135deg,#C0392B,#8B1A1A)" : "rgba(80,20,20,0.5)", border:"1px solid #D4AF37", borderRadius:4, color:"#D4AF37", fontSize:"clamp(15px,3.5vw,18px)", padding:"clamp(8px,1.8vw,10px) clamp(12px,2.5vw,16px)", cursor:"pointer", fontFamily:ff, boxShadow: isListening ? (parlando ? "0 0 26px rgba(212,175,55,0.9)" : "0 0 14px rgba(212,175,55,0.5)") : (micOn ? "0 0 10px rgba(192,57,43,0.6)" : "none"), transition:"box-shadow 0.2s", opacity: micOn && !isListening ? 0.75 : 1 }}>
                   {micOn ? "⏺" : "🎙"}
                 </button>
               )}
-              {(() => { const spento = loading || trascrivendo || (!input.trim() && !parlando); return (
+              {(() => { const spento = loading || (!input.trim() && !parlando); return (
               <button onClick={premiParla} disabled={spento}
                 style={{ background:spento?"rgba(80,20,20,0.5)":"linear-gradient(135deg,#8B1A1A,#C0392B)", border:"1px solid #D4AF37", borderRadius:4, color:spento?"#6b3333":"#D4AF37", fontSize:"clamp(13px,3vw,15px)", fontWeight:"bold", padding:"clamp(8px,1.8vw,10px) clamp(14px,3vw,22px)", cursor:spento?"not-allowed":"pointer", fontFamily:ff, whiteSpace:"nowrap" }}>
                 Parla
