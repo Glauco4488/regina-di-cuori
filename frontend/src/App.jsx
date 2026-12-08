@@ -116,6 +116,10 @@ export default function App() {
   // Come in Socrate: il turno del suddito si chiude quando tocca «Parla» oppure dopo
   // un lungo silenzio, che lascia il tempo di pensare senza spedire la frase a metà
   const SILENZIO_FINE_TURNO = 15000;
+  // Su Android l'ascolto continuo non è affidabile (dopo gli aggiornamenti di sistema può
+  // non restituire nulla): lì si ascolta una frase alla volta e il microfono si riaccende
+  // da solo dopo ogni frase, come nella versione che sul telefono ha sempre funzionato
+  const IS_ANDROID = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
   // Protezione dei costi: se per due minuti nessuno parla, il microfono si spegne da solo
   const MICROFONO_INATTIVO = 120000;
 
@@ -391,8 +395,8 @@ export default function App() {
 
     const recognition = new SR();
     recognition.lang = "it-IT";
-    // Resta acceso per tutto il turno, anche su Android (ogni riaccensione fa un "bip")
-    recognition.continuous = true;
+    // Sul computer resta acceso per tutto il turno; su Android una frase alla volta
+    recognition.continuous = !IS_ANDROID;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     sessionTextRef.current = "";
@@ -426,6 +430,9 @@ export default function App() {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         turnMicOff();
         setError("Per parlare alla Regina devi consentire l'uso del microfono. Puoi anche scrivere qui sotto.");
+      } else if (event.error === "audio-capture") {
+        turnMicOff();
+        setError("Il microfono non è disponibile: forse lo sta usando un'altra app. Chiudila e tocca il microfono.");
       } else if (event.error === "network") {
         turnMicOff();
         setError("Il riconoscimento vocale non è raggiungibile: controlla la connessione, oppure scrivi qui sotto.");
