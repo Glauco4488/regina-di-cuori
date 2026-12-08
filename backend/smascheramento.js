@@ -38,7 +38,7 @@ Rispondi SOLO con JSON valido in questa forma:
 }
 
 Regole generali:
-- Ogni proposizione è un enunciato semplice in forma positiva; la negazione si esprime con "vera": false. Stesso contenuto, STESSA proposizione, anche a grande distanza nel dialogo: è essenziale per scoprire le contraddizioni.
+- Ogni proposizione è un enunciato semplice in forma positiva, scritto in minuscolo come una frase italiana normale ("il suddito indossa un maglione bruno"); la negazione si esprime con "vera": false. Stesso contenuto, STESSA proposizione, anche a grande distanza nel dialogo: è essenziale per scoprire le contraddizioni.
 - Se una parola cambia senso da una frase all'altra (equivoco), usa DUE proposizioni diverse: un equivoco non deve sembrare un ragionamento valido.
 - "battuta" è il numero della battuta (solo il numero: 3, non "S3"), della Regina per la sezione "regina" e per gli "argomenti", del suddito per la sezione "suddito".
 - Ogni citazione è copiata parola per parola da UNA SOLA battuta della persona giusta. Vietato unire frammenti di battute diverse o presentare una parafrasi come citazione. Puoi tagliare l'inizio o la fine, mai una parte centrale.
@@ -55,6 +55,8 @@ La Regina:
 - "incompatibili": solo coppie che per il loro significato non possono essere vere insieme (per esempio "sempre" e "mai"), non semplici tensioni.
 
 Gli argomenti della Regina:
+- La "citazione" di un argomento è la frase essenziale, o le due frasi essenziali, al massimo 35 parole.
+- Le righe tra parentesi quadre ("[Indicazione interna: …]") non sono parole di nessuno: ignorale.
 - Un argomento è un passaggio in cui la Regina trae una conclusione da premesse ("dunque", "perciò", "ne segue", "quindi", "poiché", "chi… è…", "è vero perché…"). Al massimo 8, i più significativi.
 - Metti nelle premesse SOLO ciò che la Regina ha detto esplicitamente in quell'argomento, come fatti o come "se… allora": NON aggiungere le premesse tacite che servirebbero a renderlo valido. Una regola generale ("chi porta il blu si crede padrone del cielo") è un "se… allora".
 - La conclusione è la tesi a cui arriva. Se l'argomento è un'inversione ("prima la sentenza, poi il processo") o un falso dilemma, formalizzalo comunque com'è detto: sarà il motore a stabilire se regge.`;
@@ -65,16 +67,20 @@ Ricevi la trascrizione e i risultati di un motore logico (Prolog). I risultati s
 
 1. ARGOMENTI DELLA REGINA. Per ognuno il motore dice se è valido nella forma (la conclusione discende dalle premesse dette) oppure no.
    - Se è VALIDO: il trucco sta in una premessa. Indica quale premessa è un decreto arbitrario, presentato come se fosse un fatto o una legge di natura, e mostra che, tolta quella, l'argomento crolla. È il cuore del gioco della Regina: la logica regge, il fondamento no.
-   - Se NON è valido: il trucco sta nel passaggio. Dai il nome della fallacia, se ne ha uno riconoscibile (affermazione del conseguente, negazione dell'antecedente, inversione di causa ed effetto, falso dilemma, equivoco, petizione di principio, appello all'autorità o alla forza, generalizzazione indebita, premessa tacita mai dimostrata…), e spiega in una o due frasi concrete perché la conclusione non segue. Se il passaggio regge solo aggiungendo una premessa tacita, dilla.
+   - Se NON è valido: il trucco sta nel passaggio. Dai il nome della fallacia, il più preciso possibile: affermazione del conseguente, negazione dell'antecedente, inversione di causa ed effetto, cum hoc ergo propter hoc (la coincidenza scambiata per causa o intenzione), post hoc ergo propter hoc, falso dilemma, equivoco, petizione di principio, appello all'autorità o alla forza, generalizzazione indebita. Usa "premessa tacita mai dimostrata" solo se nessun nome più preciso si applica. Spiega in una o due frasi concrete perché la conclusione non segue.
+   - I FATTI: controlla sulla trascrizione le premesse di fatto di ogni argomento. Se la Regina attribuisce al suddito parole o atti che non ha detto o compiuto (per esempio di averla contraddetta), oppure cambia un dettaglio che lei stessa aveva descritto (un colore che poi diventa un altro), scrivilo in "premessa_falsa": è un trucco a sé, che si aggiunge a quello logico.
+   - LE TENSIONI: se nello stesso argomento la Regina dice qualcosa che va contro la sua stessa conclusione (una domanda o un'ammissione), scrivilo in "tensione".
+   - La premessa arbitraria va scritta in italiano piano, come una frase normale ("chi indossa il bruno è complice del Fante"), senza "se… allora" e senza maiuscole a metà frase.
 2. CONTRADDIZIONI DELLA REGINA: spiega che cosa aveva decretato prima e che cosa ha decretato dopo, e che lei non lo ha mai riconosciuto. Puoi osservare, senza insistere, che il potere arbitrario non si sente tenuto alla coerenza.
 3. CONTRADDIZIONI DEL SUDDITO: esplicita in una o due frasi la regola implicita che rende incompatibili le due tesi. Se almeno una delle due tesi è segnata come "indotta" o nasce da una domanda-trappola della Regina, segna "indotta": true e dillo apertamente: lì il suddito non ha sbagliato a ragionare, è caduto in un falso dilemma; spiega qual era la trappola e come avrebbe potuto rifiutare la domanda. Se una contraddizione è dovuta solo a una parola capita male, segna "da_ignorare": true.
 - Cita solo le parole riportate nell'elenco, senza unirle né completarle.
 - Non parlare mai di contraddizioni sul nome o sui dati di presentazione del suddito.
+- La sintesi è equa: se il suddito ha detto poco (una o due battute brevi), dillo, e non trarre giudizi sul suo modo di difendersi. Le righe tra parentesi quadre sono indicazioni interne, non parole di nessuno.
 
 Rispondi SOLO con JSON valido:
 {
   "sintesi": "in 2-3 frasi: come ha giocato la Regina e come si è difeso il suddito",
-  "argomenti": [ { "numero": 1, "trucco": "premessa decretata" oppure il nome della fallacia, "premessa_arbitraria": "solo se valido: la premessa che è un decreto", "spiegazione": "..." } ],
+  "argomenti": [ { "numero": 1, "trucco": "premessa decretata" oppure il nome della fallacia, "premessa_arbitraria": "solo se valido: la premessa che è un decreto", "premessa_falsa": "solo se c'è: il fatto alterato o inventato", "tensione": "solo se c'è", "spiegazione": "..." } ],
   "contraddizioni_regina": [ { "numero": 1, "titolo": "titolo breve", "spiegazione": "..." } ],
   "contraddizioni_suddito": [ { "numero": 1, "da_ignorare": false, "indotta": false, "titolo": "titolo breve", "spiegazione": "..." } ]
 }
@@ -87,11 +93,18 @@ function leggiJSON(testo) {
   return JSON.parse(inizio >= 0 && fine > inizio ? pulito.slice(inizio, fine + 1) : pulito);
 }
 
+// Una citazione tagliata a metà di un discorso diretto lascia virgolette spaiate: si tolgono
+function virgolette(t) {
+  const n = (t.match(/["“”]/g) || []).length;
+  return n % 2 === 1 ? t.replace(/["“”]/g, "") : t;
+}
+
 // Toglie asterischi e simili che lo schermo mostrerebbe tali e quali
-function ripulisci(v) {
+function ripulisci(v, chiave = "") {
+  if (typeof v === "string" && chiave === "citazione") v = virgolette(v);
   if (typeof v === "string") return v.replace(/\*\*|__|\*|`/g, "").replace(/^[ \t]*#{1,6}[ \t]*/gm, "").trim();
-  if (Array.isArray(v)) return v.map(ripulisci);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ripulisci(x)]));
+  if (Array.isArray(v)) return v.map(x => ripulisci(x));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ripulisci(x, k)]));
   return v;
 }
 
@@ -120,7 +133,8 @@ function elencoContraddizioni(lista, indotte) {
 }
 
 function testoPremessa(p, prop) {
-  const n = (id, v) => `${v === false ? "NON " : ""}${prop[id] || id}`;
+  const minuscola = (t) => String(t || "").replace(/^\p{Lu}(?=\p{Ll})/u, c => c.toLowerCase());
+  const n = (id, v) => `${v === false ? "non è vero che " : ""}${minuscola(prop[id] || id)}`;
   return p.tipo === "se" ? `se ${n(p.se, p.se_vera)}, allora ${n(p.allora, p.allora_vera)}` : n(p.proposizione, p.vera);
 }
 
@@ -169,7 +183,7 @@ async function smaschera(trascrizione, chiediClaude) {
     sintesi: spiegazione.sintesi || "",
     argomenti: argomenti.map((a, i) => {
       const s = trova(spiegazione.argomenti, i);
-      return { ...a, trucco: s.trucco || (a.valido ? "premessa decretata" : "passaggio che non regge"), premessa_arbitraria: a.valido ? s.premessa_arbitraria || "" : "", spiegazione: s.spiegazione || "" };
+      return { ...a, trucco: s.trucco || (a.valido ? "premessa decretata" : "passaggio che non regge"), premessa_arbitraria: a.valido ? s.premessa_arbitraria || "" : "", premessa_falsa: s.premessa_falsa || "", tensione: s.tensione || "", spiegazione: s.spiegazione || "" };
     }),
     contraddizioni_regina: regina.lista.map((c, i) => {
       const s = trova(spiegazione.contraddizioni_regina, i);

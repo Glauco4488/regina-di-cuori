@@ -123,8 +123,8 @@ async function trovaContraddizioni(formalizzazione) {
 function descriviContraddizione(c, f) {
   const prop = Object.fromEntries((f.proposizioni || []).map(p => [p.id, p.testo]))
   const elementi = Object.fromEntries([
-    ...(f.affermazioni || []).map(a => [a.id, { tipo: 'affermazione', testo: `${a.vera === false ? 'NON ' : ''}${prop[a.proposizione]}`, citazione: a.citazione, battuta: a.battuta, intervallo: a.intervallo, verifica: a.verifica, ritrattata: !!a.ritrattata, indotta: !!a.indotta }]),
-    ...(f.implicazioni || []).map(i => [i.id, { tipo: 'premessa ammessa', testo: `se ${i.se_vera === false ? 'NON ' : ''}${prop[i.se]}, allora ${i.allora_vera === false ? 'NON ' : ''}${prop[i.allora]}`, citazione: i.citazione, battuta: i.battuta, intervallo: i.intervallo, verifica: i.verifica, indotta: !!i.indotta }]),
+    ...(f.affermazioni || []).map(a => [a.id, { tipo: 'affermazione', testo: `${a.vera === false ? 'non è vero che ' : ''}${prop[a.proposizione]}`, citazione: a.citazione, battuta: a.battuta, intervallo: a.intervallo, verifica: a.verifica, ritrattata: !!a.ritrattata, indotta: !!a.indotta }]),
+    ...(f.implicazioni || []).map(i => [i.id, { tipo: 'premessa ammessa', testo: `se ${i.se_vera === false ? 'non è vero che ' : ''}${prop[i.se]}, allora ${i.allora_vera === false ? 'non è vero che ' : ''}${prop[i.allora]}`, citazione: i.citazione, battuta: i.battuta, intervallo: i.intervallo, verifica: i.verifica, indotta: !!i.indotta }]),
     ...(f.incompatibili || []).map(x => [x.id, { tipo: 'incompatibilità', testo: x.motivo, natura: x.natura === 'presupposto' ? 'presupposto' : 'termini' }])
   ])
   const ramo = (r) => r.catena.map(id => elementi[id]).filter(Boolean)

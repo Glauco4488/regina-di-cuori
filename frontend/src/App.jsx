@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { unisci, ricomponi, senzaRipetizioni } from "./voce";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3002";
 
@@ -117,6 +118,8 @@ const Smascheramento = ({ dati }) => (
           <Etichetta testo={a.valido ? "forma valida · premessa decretata" : `non segue · ${a.trucco}`} colore={a.valido ? "#D4AF37" : "#e06050"}/>
           <Citazione chi="Regina" battuta={`battuta ${a.battuta}`} testo={a.citazione}/>
           {a.valido && a.premessa_arbitraria && <div style={{ margin:"6px 0", color:"#D4AF37" }}>Il decreto nascosto: <em>{a.premessa_arbitraria}</em></div>}
+          {a.premessa_falsa && <div style={{ margin:"6px 0", color:"#e8a080" }}>Il fatto alterato: <em>{a.premessa_falsa}</em></div>}
+          {a.tensione && <div style={{ margin:"6px 0", color:"#c0a0d0" }}>Contro sé stessa: <em>{a.tensione}</em></div>}
           <div style={{ marginTop:6 }}>{a.spiegazione}</div>
         </Scheda>
       ))}
@@ -156,7 +159,7 @@ const Smascheramento = ({ dati }) => (
 const smascheramentoInTesto = (d) => {
   const righe = ["", "LO SMASCHERAMENTO", "=".repeat(40), d.sintesi || "", "", "I TRUCCHI DELLA REGINA"];
   if (!d.argomenti.length) righe.push("Nessun vero argomento: soltanto decreti.");
-  d.argomenti.forEach((a, i) => righe.push(`${i + 1}. [${a.valido ? "forma valida, premessa decretata" : "non segue: " + a.trucco}] (battuta ${a.battuta}) «${a.citazione}»${a.premessa_arbitraria ? `\n   Il decreto nascosto: ${a.premessa_arbitraria}` : ""}\n   ${a.spiegazione}`));
+  d.argomenti.forEach((a, i) => righe.push(`${i + 1}. [${a.valido ? "forma valida, premessa decretata" : "non segue: " + a.trucco}] (battuta ${a.battuta}) «${a.citazione}»${a.premessa_arbitraria ? `\n   Il decreto nascosto: ${a.premessa_arbitraria}` : ""}${a.premessa_falsa ? `\n   Il fatto alterato: ${a.premessa_falsa}` : ""}${a.tensione ? `\n   Contro sé stessa: ${a.tensione}` : ""}\n   ${a.spiegazione}`));
   const contr = (lista, chi) => lista.forEach((c, i) => righe.push(`${i + 1}. ${c.titolo}${c.indotta ? " (indotta da una trappola)" : ""}\n   ${[...c.primo, ...c.secondo].filter(e => e.citazione).map(e => `${chi} ${e.battuta}: «${e.citazione}»`).join(" / ")}\n   ${c.spiegazione}${chi === "Tu, battuta" && !c.indotta ? `\n   ${DOMANDA_PREMESSA}` : ""}`));
   righe.push("", "LE CONTRADDIZIONI DELLA REGINA");
   if (!d.contraddizioni_regina.length) righe.push("Nessuna.");
@@ -469,7 +472,6 @@ export default function App() {
   };
 
   // ── Microfono ───────────────────────────────────────────────────────────
-  const joinText = (...parts) => parts.map(p => (p || "").trim()).filter(Boolean).join(" ");
 
   const clearMicTimers = () => {
     clearTimeout(autoSendTimerRef.current); autoSendTimerRef.current = null;
@@ -532,23 +534,17 @@ export default function App() {
       if (recognitionRef.current !== recognition) return;
       // Si ricostruisce tutto il detto a ogni evento: Android in modo continuo
       // a volte ripete per intero i pezzi precedenti, e qui le ripetizioni si scartano
-      let testo = "";
-      for (let i = 0; i < event.results.length; i++) {
-        const t = (event.results[i][0].transcript || "").trim();
-        if (!t) continue;
-        const tl = t.toLowerCase(), sl = testo.toLowerCase();
-        if (!testo || tl.startsWith(sl)) testo = t;
-        else if (sl.endsWith(tl) || sl.includes(tl)) continue;
-        else testo += " " + t;
-      }
+      const pezzi = [];
+      for (let i = 0; i < event.results.length; i++) pezzi.push(event.results[i][0].transcript || "");
+      const testo = ricomponi(pezzi);
       sessionTextRef.current = testo;
-      setInput(joinText(committedRef.current, testo));
+      setInput(senzaRipetizioni(unisci(committedRef.current, testo)));
       armIdleTimer();
 
       // Ogni parola sposta in avanti la fine del turno
       clearTimeout(autoSendTimerRef.current);
       autoSendTimerRef.current = setTimeout(() => {
-        const text = joinText(committedRef.current, sessionTextRef.current);
+        const text = unisci(committedRef.current, sessionTextRef.current);
         if (text) sendRef.current?.(text);
       }, SILENZIO_FINE_TURNO);
     };
@@ -572,13 +568,12 @@ export default function App() {
       recognitionRef.current = null;
       setIsListening(false);
       // Il browser si è spento da solo durante una pausa: il detto si conserva e si riprende
-      const s = sessionTextRef.current;
-      if (s && !committedRef.current.toLowerCase().endsWith(s.toLowerCase())) {
-        committedRef.current = joinText(committedRef.current, s);
-      }
+      // (unione per sovrapposizione: ciò che il telefono ripete dopo la riaccensione non si duplica)
+      committedRef.current = unisci(committedRef.current, sessionTextRef.current);
       sessionTextRef.current = "";
+      // Riaccensione rapida, per perdere meno parole possibile; se il telefono rifiuta, si riprova
       if (micOnRef.current && !busyRef.current && !finishedRef.current) {
-        setTimeout(() => startRecognition(), IS_ANDROID ? 400 : 250);
+        setTimeout(() => startRecognition(), IS_ANDROID ? 150 : 250);
       }
     };
 
@@ -703,8 +698,9 @@ export default function App() {
   };
 
   const sendMessage = async (textOverride, finale = false) => {
-    const text = (typeof textOverride === "string" ? textOverride : input).trim();
-    if (!text || loading || finishedRef.current) return;
+    const text = senzaRipetizioni((typeof textOverride === "string" ? textOverride : input).trim());
+    // Con «Concludi» si può chiudere anche senza dire nulla: nessuna battuta viene attribuita al suddito
+    if ((!text && !finale) || loading || finishedRef.current) return;
     const udienza = udienzaRef.current;
     const superata = () => udienza !== udienzaRef.current;
     beginBusy();
@@ -715,15 +711,16 @@ export default function App() {
     unlockAudio();
     setError(null);
     const userMsg = { role:"user", content:text };
-    const historyForBackend = [...messages.filter(m => !m.hidden), userMsg]
+    const nuove = text ? [userMsg] : [];
+    const historyForBackend = [...messages.filter(m => !m.hidden), ...nuove]
       .map(({ role, content }) => ({ role, content }));
     const previous = messages;
-    const newMessages = [...messages, userMsg];
+    const newMessages = [...messages, ...nuove];
     setMessages(newMessages);
     setInput(""); setLoading(true);
     try {
       // Ogni tot risposte la Regina dà un'altra occhiata
-      risposteDaOcchiataRef.current++;
+      if (text) risposteDaOcchiataRef.current++;
       let foto = null;
       if (!finale && risposteDaOcchiataRef.current >= RISPOSTE_PER_OCCHIATA) {
         risposteDaOcchiataRef.current = 0;
@@ -765,8 +762,8 @@ export default function App() {
   // Ciò che il suddito stava dicendo diventa la sua ultima battuta.
   const concludi = () => {
     if (loading || finishedRef.current) return;
-    const ultima = joinText(committedRef.current, sessionTextRef.current) || input.trim();
-    sendMessage(ultima || "Maestà, chiedo di concludere l'udienza.", true);
+    const ultima = unisci(committedRef.current, sessionTextRef.current) || input.trim();
+    sendMessage(ultima, true);
   };
 
   // Lo smascheramento: due chiamate a Claude sull'intera udienza, con Prolog in mezzo
