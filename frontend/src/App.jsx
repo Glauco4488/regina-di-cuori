@@ -75,6 +75,7 @@ export default function App() {
   const [isListening, setIsListening] = useState(false); // riconoscimento effettivamente attivo
   const [micOn, setMicOn] = useState(false);             // il suddito ha acceso il microfono
   const [micSupported, setMicSupported] = useState(true);
+  const [congedato, setCongedato] = useState(false);      // il suddito è uscito con «Esci»
 
   const frameRef = useRef(null);
   const bottomRef = useRef(null);
@@ -89,6 +90,8 @@ export default function App() {
   const committedRef = useRef("");         // testo già acquisito nelle sessioni precedenti
   const sessionTextRef = useRef("");       // testo definitivo della sessione in corso
   const autoSendTimerRef = useRef(null);   // fine del turno dopo un lungo silenzio
+  const idleTimerRef = useRef(null);       // microfono spento dopo minuti di silenzio
+  const udienzaRef = useRef(0);            // cambia a ogni uscita: le risposte in ritardo si scartano
   const resumeTimerRef = useRef(null);     // riascolto quando la Regina ha finito (se manca la voce)
   const restartTimesRef = useRef([]);      // protezione contro i riavvii a raffica
   const busyRef = useRef(false);           // attesa della risposta o Regina che parla
@@ -99,6 +102,8 @@ export default function App() {
   // Come in Socrate: il turno del suddito si chiude quando tocca «Parla» oppure dopo
   // un lungo silenzio, che lascia il tempo di pensare senza spedire la frase a metà
   const SILENZIO_FINE_TURNO = 15000;
+  // Protezione dei costi: se per due minuti nessuno parla, il microfono si spegne da solo
+  const MICROFONO_INATTIVO = 120000;
 
   useEffect(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -277,6 +282,15 @@ export default function App() {
 
   const clearMicTimers = () => {
     clearTimeout(autoSendTimerRef.current); autoSendTimerRef.current = null;
+    clearTimeout(idleTimerRef.current); idleTimerRef.current = null;
+  };
+
+  const armIdleTimer = () => {
+    clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = setTimeout(() => {
+      turnMicOff();
+      setError("Il microfono si è spento dopo due minuti di silenzio: toccalo per riprendere.");
+    }, MICROFONO_INATTIVO);
   };
 
   // Ferma il riconoscimento senza spegnere l'intenzione del suddito (pausa)
@@ -338,6 +352,7 @@ export default function App() {
       }
       sessionTextRef.current = testo;
       setInput(joinText(committedRef.current, testo));
+      armIdleTimer();
 
       // Ogni parola sposta in avanti la fine del turno
       clearTimeout(autoSendTimerRef.current);
@@ -375,6 +390,7 @@ export default function App() {
 
     recognitionRef.current = recognition;
     setIsListening(true);
+    if (!idleTimerRef.current) armIdleTimer();
     try { recognition.start(); }
     catch(e) { recognitionRef.current = null; setIsListening(false); }
   };
@@ -386,6 +402,7 @@ export default function App() {
     if (micOnRef.current && !finishedRef.current) {
       committedRef.current = daQui;
       sessionTextRef.current = "";
+      armIdleTimer();
       startRecognition();
     }
   };
@@ -432,6 +449,9 @@ export default function App() {
 
   // ── Udienza ─────────────────────────────────────────────────────────────
   const startAudience = async () => {
+    const udienza = udienzaRef.current;
+    const superata = () => udienza !== udienzaRef.current;
+    setCongedato(false);
     unlockAudio();
     beginBusy();
     setError(null); setStarted(true); setLoading(true); setMessages([]); setFinished(false);
@@ -452,8 +472,10 @@ export default function App() {
     const initialHistory = [{ role:"user", content:"Presentati e inizia l'udienza." }];
     try {
       const data = await callBackend(initialHistory);
+      if (superata()) return;
       if (!data.reply) throw new Error("la Regina è rimasta senza parole");
       const audio = await fetchAudio(data.reply);
+      if (superata()) return;
       setMessages([
         { role:"user", content:"Presentati e inizia l'udienza.", hidden:true },
         { role:"assistant", content:data.reply, displayContent:"" },
@@ -461,6 +483,7 @@ export default function App() {
       setLoading(false);
       speakReply(1, data.reply, audio);
     } catch(e) {
+      if (superata()) return;
       setLoading(false);
       turnMicOff();
       busyRef.current = false;
@@ -472,6 +495,8 @@ export default function App() {
   const sendMessage = async (textOverride) => {
     const text = (typeof textOverride === "string" ? textOverride : input).trim();
     if (!text || loading || finishedRef.current) return;
+    const udienza = udienzaRef.current;
+    const superata = () => udienza !== udienzaRef.current;
     beginBusy();
     committedRef.current = "";
     sessionTextRef.current = "";
@@ -488,8 +513,10 @@ export default function App() {
     setInput(""); setLoading(true);
     try {
       const data = await callBackend(historyForBackend);
+      if (superata()) return;
       if (!data.reply) throw new Error("la Regina è rimasta senza parole");
       const audio = await fetchAudio(data.reply);
+      if (superata()) return;
       const assistantIndex = newMessages.length;
       setMessages([...newMessages, { role:"assistant", content:data.reply, displayContent:"" }]);
       if (data.isFinale) {
@@ -500,6 +527,7 @@ export default function App() {
       setLoading(false);
       speakReply(assistantIndex, data.reply, audio);
     } catch(e) {
+      if (superata()) return;
       // La battuta rimasta senza risposta torna nel riquadro: basta toccare «Parla» per riprovare
       setMessages(previous);
       setInput(text);
@@ -526,6 +554,7 @@ export default function App() {
   };
 
   const resetDialog = () => {
+    udienzaRef.current++;   // le risposte ancora in viaggio verranno ignorate
     turnMicOff();
     clearTimeout(resumeTimerRef.current); resumeTimerRef.current = null;
     busyRef.current = false;
@@ -534,8 +563,30 @@ export default function App() {
     stopAudio();
     if (revealIntervalRef.current) { clearInterval(revealIntervalRef.current); revealIntervalRef.current = null; }
     revealTargetRef.current = null;
-    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false);
+    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false);
   };
+
+  // «Esci»: tutto spento (microfono, voce, richieste in corso). Da qui in poi non si spende nulla.
+  const esci = () => {
+    resetDialog();
+    setCongedato(true);
+    try { window.close(); } catch(e) {} // funziona solo se la scheda è stata aperta da un altro sito
+  };
+
+  // Se la scheda viene nascosta (altra scheda, telefono in tasca), microfono e voce si spengono
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden && micOnRef.current) {
+        turnMicOff();
+        stopAudio();
+        finishActiveReveal();
+        busyRef.current = false;
+        setError("Microfono spento perché avete lasciato la pagina: toccatelo per riprendere.");
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  });
 
   const visible = messages.filter(m => !m.hidden);
   const userCount = visible.filter(m => m.role === "user").length;
@@ -560,12 +611,6 @@ export default function App() {
           100% { box-shadow: 0 0 8px rgba(192,57,43,0.6); }
         }
         .fire-title { animation: fiamma 1.8s ease-in-out infinite; font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; font-weight: bold; text-transform: uppercase; letter-spacing: 0.15em; text-align: center; display: block; width: 100%; }
-        .btn-salva { position:relative; }
-        .btn-salva::after { content:"Salva il dialogo"; position:absolute; bottom:-28px; left:50%; transform:translateX(-50%); background:rgba(20,0,0,0.95); color:#D4AF37; padding:3px 8px; border-radius:3px; font-size:10px; white-space:nowrap; border:1px solid #5a3a1a; opacity:0; pointer-events:none; transition:opacity 0.2s; }
-        .btn-salva:hover::after { opacity:1; }
-        .btn-nuova { position:relative; }
-        .btn-nuova::after { content:"Nuova udienza"; position:absolute; bottom:-28px; left:50%; transform:translateX(-50%); background:rgba(20,0,0,0.95); color:#8B3333; padding:3px 8px; border-radius:3px; font-size:10px; white-space:nowrap; border:1px solid #8B1A1A; opacity:0; pointer-events:none; transition:opacity 0.2s; }
-        .btn-nuova:hover::after { opacity:1; }
         body { margin:0; padding:0; background:#0d0000; }
       `}</style>
 
@@ -616,9 +661,10 @@ export default function App() {
               </div>
             )}
             {started && (
-              <div style={{ position:"absolute", right:0, top:"50%", transform:"translateY(-50%)", display:"flex", gap:6 }}>
-                <button className="btn-salva" onClick={saveDialog} style={{ background:"transparent", border:"1px solid #5a3a1a", borderRadius:3, color:"#D4AF37", fontSize:13, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>💾</button>
-                <button className="btn-nuova" onClick={resetDialog} style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#8B3333", fontSize:13, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>↺</button>
+              <div style={{ display:"flex", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:8 }}>
+                <button onClick={saveDialog} title="Salva il dialogo" style={{ background:"transparent", border:"1px solid #5a3a1a", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>💾 Salva</button>
+                <button onClick={resetDialog} title="Nuova udienza" style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#b05050", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>↺ Nuova</button>
+                <button onClick={esci} title="Esci: spegne microfono e voce" style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#b05050", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>✕ Esci</button>
               </div>
             )}
           </div>
@@ -630,6 +676,11 @@ export default function App() {
                 <video autoPlay loop muted playsInline style={{ width:"clamp(260px,55vw,520px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6), 0 0 100px rgba(100,0,0,0.4)" }}>
                   <source src="/regina.mp4" type="video/mp4"/>
                 </video>
+                {congedato && (
+                  <div style={{ color:"#D4AF37", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", textAlign:"center", lineHeight:1.7 }}>
+                    Sua Maestà vi ha congedato. Microfono e voce sono spenti:<br/>potete chiudere questa scheda.
+                  </div>
+                )}
                 <div style={{ color:"#6b3333", fontStyle:"italic", fontSize:"clamp(13px,3vw,16px)", textAlign:"center", lineHeight:1.9 }}>
                   La Regina di Cuori ti attende in udienza.<br/>
                   <span style={{ color:"#8B3333" }}>Osa presentarti alla sua corte...</span>
