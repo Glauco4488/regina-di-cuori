@@ -106,7 +106,7 @@ const Ramo = ({ elementi, chi }) => elementi.map((e, k) => e.citazione
   : <div key={k} style={{ color:"#8a6060", fontSize:13, margin:"4px 0" }}>{e.testo}</div>);
 
 const Smascheramento = ({ dati }) => (
-  <div style={{ textAlign:"left", color:"#f0dccb", fontSize:"clamp(14px,3.4vw,16px)", lineHeight:1.65, padding:"4px 14px 24px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box" }}>
+  <div style={{ textAlign:"left", color:"#f0dccb", fontSize:"clamp(14px,3.4vw,16px)", lineHeight:1.65, padding:"4px 14px 64px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box" }}>
     <div className="fire-title" style={{ fontSize:"clamp(18px,4.2vw,28px)", marginBottom:8 }}>Lo smascheramento</div>
     {dati.sintesi && <p style={{ margin:"6px 0 0", color:"#e8cdbb" }}>{dati.sintesi}</p>}
 
@@ -457,10 +457,10 @@ export default function App() {
     }
   };
 
-  const callBackend = async (msgs, foto = null) => {
+  const callBackend = async (msgs, foto = null, finale = false) => {
     let res;
     try {
-      res = await fetchConRiprova(`${BACKEND_URL}/api/chat`, foto ? { messages: msgs, foto } : { messages: msgs });
+      res = await fetchConRiprova(`${BACKEND_URL}/api/chat`, { messages: msgs, ...(foto ? { foto } : {}), ...(finale ? { finale: true } : {}) });
     } catch(e) {
       throw new Error("la connessione con la corte si è interrotta");
     }
@@ -641,14 +641,15 @@ export default function App() {
   };
 
   // La Regina pronuncia la sua battuta; finita la voce, il suddito riprende la parola
-  const speakReply = (index, reply, audio) => {
-    if (audio && playBuffer(audio.buffer, () => { finishActiveReveal(); resumeListening(); })) {
+  const speakReply = (index, reply, audio, dopo = null) => {
+    const seguito = () => { if (dopo) dopo(); else resumeListening(); };
+    if (audio && playBuffer(audio.buffer, () => { finishActiveReveal(); seguito(); })) {
       revealText(index, reply, audio.buffer.duration * 1000, audio.fine);
     } else {
       // Senza voce il dialogo continua: il testo scorre e poi si torna ad ascoltare
       const durationMs = Math.max(1500, reply.length * 45);
       revealText(index, reply, durationMs);
-      resumeTimerRef.current = setTimeout(() => resumeListening(), durationMs + 300);
+      resumeTimerRef.current = setTimeout(() => seguito(), durationMs + 300);
     }
   };
 
@@ -701,7 +702,7 @@ export default function App() {
     }
   };
 
-  const sendMessage = async (textOverride) => {
+  const sendMessage = async (textOverride, finale = false) => {
     const text = (typeof textOverride === "string" ? textOverride : input).trim();
     if (!text || loading || finishedRef.current) return;
     const udienza = udienzaRef.current;
@@ -724,12 +725,12 @@ export default function App() {
       // Ogni tot risposte la Regina dà un'altra occhiata
       risposteDaOcchiataRef.current++;
       let foto = null;
-      if (risposteDaOcchiataRef.current >= RISPOSTE_PER_OCCHIATA) {
+      if (!finale && risposteDaOcchiataRef.current >= RISPOSTE_PER_OCCHIATA) {
         risposteDaOcchiataRef.current = 0;
         foto = await scattaFoto();
         if (superata()) return;
       }
-      const data = await callBackend(historyForBackend, foto);
+      const data = await callBackend(historyForBackend, foto, finale);
       if (superata()) return;
       if (!data.reply) throw new Error("la Regina è rimasta senza parole");
       const audio = await fetchAudio(data.reply);
@@ -742,7 +743,9 @@ export default function App() {
         turnMicOff();
       }
       setLoading(false);
-      speakReply(assistantIndex, data.reply, audio);
+      // Dopo la sentenza parte da sola l'analisi, come il verdetto di Socrate
+      const completa = [...newMessages, { role:"assistant", content:data.reply }];
+      speakReply(assistantIndex, data.reply, audio, data.isFinale ? () => chiediSmascheramento(completa) : null);
     } catch(e) {
       if (superata()) return;
       // La battuta rimasta senza risposta torna nel riquadro: basta toccare «Parla» per riprovare
@@ -759,11 +762,19 @@ export default function App() {
 
   const handleKey = (e) => { if (e.key==="Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
 
-  // Lo smascheramento si chiede solo quando il suddito tocca il pulsante: costa due chiamate a Claude
-  const chiediSmascheramento = async () => {
+  // «Concludi»: la Regina pronuncia la sentenza e poi parte lo smascheramento.
+  // Ciò che il suddito stava dicendo diventa la sua ultima battuta.
+  const concludi = () => {
+    if (loading || finishedRef.current) return;
+    const ultima = joinText(committedRef.current, sessionTextRef.current) || input.trim();
+    sendMessage(ultima || "Maestà, chiedo di concludere l'udienza.", true);
+  };
+
+  // Lo smascheramento: due chiamate a Claude sull'intera udienza, con Prolog in mezzo
+  const chiediSmascheramento = async (lista = messages) => {
     const udienza = udienzaRef.current;
     setSmasch("attesa");
-    const trascrizione = messages.filter(m => !m.hidden)
+    const trascrizione = lista.filter(m => !m.hidden)
       .map(m => ({ da: m.role === "assistant" ? "regina" : "suddito", testo: m.content }));
     try {
       const res = await fetchConRiprova(`${BACKEND_URL}/api/smascheramento`, { trascrizione });
@@ -825,7 +836,7 @@ export default function App() {
   });
 
   const visible = messages.filter(m => !m.hidden);
-  const userCount = visible.filter(m => m.role === "user").length;
+  const userCount = visible.filter(m => m.role === "user").length; // per abilitare «Concludi»
   // Sottotitolo: solo l'ultima battuta della Regina (e, mentre medita, l'ultima del suddito)
   const lastQueen = [...visible].reverse().find(m => m.role === "assistant");
   const lastUser = [...visible].reverse().find(m => m.role === "user");
@@ -890,22 +901,18 @@ export default function App() {
               ♥ &nbsp; Udienza Reale &nbsp; ♥
             </span>
             {started && (
-              <div style={{ display:"flex", justifyContent:"center", gap:8, marginTop:8 }}>
-                {[...Array(10)].map((_, i) => (
-                  <div key={i} style={{ width:10, height:10, borderRadius:"50%", background: i < userCount ? "#C0392B" : "rgba(139,26,26,0.25)", border: i < userCount ? "1px solid #D4AF37" : "1px solid #8B1A1A", boxShadow: i < userCount ? "0 0 6px rgba(192,57,43,0.6)" : "none", transition:"all 0.3s" }}/>
-                ))}
-              </div>
-            )}
-            {started && (
               <div style={{ display:"flex", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:8 }}>
                 <button onClick={saveDialog} title="Salva il dialogo" style={{ background:"transparent", border:"1px solid #5a3a1a", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>💾 Salva</button>
                 <button onClick={resetDialog} title="Nuova udienza" style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#b05050", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>↺ Nuova</button>
+                {!finished && (
+                  <button onClick={concludi} disabled={loading || userCount === 0} title="Concludi l'udienza: sentenza e smascheramento" style={{ background:"transparent", border:"1px solid #D4AF37", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor: loading || userCount === 0 ? "not-allowed" : "pointer", opacity: loading || userCount === 0 ? 0.45 : 1, fontFamily:ff }}>⚖ Concludi</button>
+                )}
                 <button onClick={esci} title="Esci: spegne microfono e voce" style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#b05050", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>✕ Esci</button>
               </div>
             )}
           </div>
 
-          <div style={{ flex:1, overflowY: started && !finished ? "hidden" : "auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:8 }}>
+          <div style={{ flex:1, overflowY: started && !finished ? "hidden" : "auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:24 }}>
 
             {!started && !loading && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:"clamp(12px,2.5vw,20px)", padding:"clamp(4px,1vw,12px) 0" }}>
@@ -933,7 +940,7 @@ export default function App() {
             {started && smasch && smasch !== "attesa" && smasch.argomenti && <Smascheramento dati={smasch}/>}
 
             {started && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
-              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:10, padding:"16px 0 28px", textAlign:"center" }}>
+              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:10, padding:"16px 0 48px", textAlign:"center" }}>
                 {loading ? (<>
                   {lastUser && (
                     <div style={{ maxWidth:"85%", color:"#8a6060", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.6, display:"-webkit-box", WebkitLineClamp:3, WebkitBoxOrient:"vertical", overflow:"hidden" }}>
@@ -962,7 +969,7 @@ export default function App() {
             )}
             {finished && !smasch && (
               <div style={{ textAlign:"center", padding:"16px", color:"#8B3333", fontStyle:"italic", fontSize:"clamp(12px,2.5vw,14px)", borderTop:"1px solid #3d0000", marginTop:8 }}>
-                ♥ L'udienza è terminata ♥<br/>Vuoi scoprire i trucchi della Regina e le contraddizioni di entrambi?
+                ♥ L'udienza è terminata ♥
               </div>
             )}
 

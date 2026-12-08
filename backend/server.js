@@ -157,7 +157,7 @@ const AVVIO_CON_SGUARDO = "[Indicazione interna: si apre l'udienza. Guarda chi t
 const OCCHIATA = "[Indicazione interna: insieme a questa risposta del suddito ricevi una nuova occhiata. Se noti un dettaglio nuovo del suo abito, di ciò che ha con sé o dell'ambiente, usalo in mezza frase come argomento contro di lui; se non c'è nulla di nuovo, non parlarne e prosegui.]";
 
 app.post("/api/chat", async (req, res) => {
-  const { messages, foto } = req.body;
+  const { messages, foto, finale } = req.body;
   // L'occhiata (facoltativa) è un fotogramma piccolo, usato solo per questa risposta e mai salvato
   const fotoValida = typeof foto === "string" && foto.length < 400000 ? foto : null;
   if (!Array.isArray(messages)) return res.status(400).json({ error: "Messaggi mancanti" });
@@ -168,7 +168,9 @@ app.post("/api/chat", async (req, res) => {
     cleanMessages = [{ role: "user", content: "Presentati e inizia l'udienza." }, ...cleanMessages];
   }
   const userMessages = messages.filter(m => m.role === "user");
-  const isLastMessage = userMessages.length >= 10;
+  // L'udienza si chiude quando il suddito tocca «Concludi»; per prudenza sui costi
+  // si chiude comunque da sola dopo 40 risposte (ogni battuta rimanda tutta la storia)
+  const isLastMessage = finale === true || userMessages.length >= 40;
   try {
     const systemToUse = [
       SYSTEM_PROMPT,
