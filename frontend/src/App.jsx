@@ -3,6 +3,12 @@ import { senzaRipetizioni } from "./voce";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3002";
 
+// Password d'accesso: verificata dal server, ricordata su questo dispositivo
+const CHIAVE_SALVATA = "regina-chiave";
+function leggiChiave() { try { return localStorage.getItem(CHIAVE_SALVATA) || ""; } catch { return ""; } }
+function salvaChiave(c) { try { if (c) localStorage.setItem(CHIAVE_SALVATA, c); else localStorage.removeItem(CHIAVE_SALVATA); } catch { /* niente */ } }
+let CHIAVE = leggiChiave();
+
 // Cornice vittoriana leggera: doppio filetto con angoli rientranti ad arco,
 // perlinatura tra i due filetti, un piccolo fregio di foglie in ogni angolo
 // e un fregio al centro dei lati alto e basso. Solo linee sottili.
@@ -219,6 +225,10 @@ export default function App() {
   const [livello, setLivello] = useState(0);             // volume della voce, per il pulsante
   const [trascrivendo, setTrascrivendo] = useState(false);
   const [congedato, setCongedato] = useState(false);
+  const [accesso, setAccesso] = useState(false);          // password verificata dal server
+  const [chiaveInput, setChiaveInput] = useState("");
+  const [erroreChiave, setErroreChiave] = useState("");
+  const [verifica, setVerifica] = useState(false);
   const [smasch, setSmasch] = useState(null);             // null | "attesa" | dati | { errore }      // il suddito è uscito con «Esci»
 
   const frameRef = useRef(null);
@@ -317,6 +327,21 @@ export default function App() {
     if (src) { try { src.stop(); } catch(e) {} }
   };
 
+  const verificaChiave = async (candidata) => {
+    if (!candidata || verifica) return;
+    setVerifica(true); setErroreChiave("");
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/accesso`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ password: candidata }) });
+      const dati = await res.json().catch(() => ({}));
+      if (dati.ok) { CHIAVE = candidata; salvaChiave(candidata); setAccesso(true); }
+      else { CHIAVE = ""; salvaChiave(""); setErroreChiave("Password errata. La Regina non riceve sconosciuti."); setChiaveInput(""); }
+    } catch {
+      setErroreChiave("La corte non risponde: riprova tra qualche istante.");
+    } finally { setVerifica(false); }
+  };
+  // Se la password è già ricordata su questo dispositivo, la si verifica all'apertura
+  useEffect(() => { if (CHIAVE) verificaChiave(CHIAVE); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Una richiesta che non arriva al server (rete che vacilla, server Render appena svegliato)
   // si riprova da sola fino a due volte; gli errori del server invece no, perché
   // una seconda chiamata costerebbe di nuovo.
@@ -324,7 +349,7 @@ export default function App() {
     const attese = [1500, 4000];
     for (let tentativo = 0; ; tentativo++) {
       try {
-        return await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
+        return await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json", "x-chiave": CHIAVE }, body: JSON.stringify(body) });
       } catch (err) {
         if (!(err instanceof TypeError) || tentativo >= attese.length) throw err;
         await new Promise(r => setTimeout(r, attese[tentativo]));
@@ -676,7 +701,7 @@ export default function App() {
       const udienza = udienzaRef.current;
       let testo = "";
       try {
-        const res = await fetch(`${BACKEND_URL}/api/trascrivi`, { method:"POST", headers:{ "Content-Type": tipo }, body: audio });
+        const res = await fetch(`${BACKEND_URL}/api/trascrivi`, { method:"POST", headers:{ "Content-Type": tipo, "x-chiave": CHIAVE }, body: audio });
         const dati = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(dati.error || `errore del server (${res.status})`);
         testo = (dati.testo || "").trim();
@@ -1012,7 +1037,19 @@ export default function App() {
 
           <div style={{ flex:1, overflowY: started && !finished ? "hidden" : "auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:24 }}>
 
-            {!started && !loading && (
+            {!accesso && (
+              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:14, padding:"clamp(4px,1vw,12px) 0" }}>
+                <img src="/regina.webp" alt="La Regina di Cuori" style={{ width:"clamp(180px, min(45vw, 36vh), 400px)", borderRadius:14, border:"2px solid #8B1A1A", boxShadow:"0 0 50px rgba(192,57,43,0.6)" }} />
+                <div style={{ color:"#D4AF37", fontStyle:"italic", fontSize:"clamp(14px,3.2vw,17px)", textAlign:"center" }}>Pronunciate la parola d'ordine della corte</div>
+                <input type="password" value={chiaveInput} onChange={e => { setChiaveInput(e.target.value); setErroreChiave(""); }} onKeyDown={e => e.key === "Enter" && verificaChiave(chiaveInput)} placeholder="Password..." style={{ width:"min(320px, 80vw)", padding:"12px 16px", borderRadius:4, border:`1px solid ${erroreChiave ? "#C0392B" : "#D4AF37"}`, background:"rgba(0,0,0,0.4)", color:"#D4AF37", fontSize:16, textAlign:"center", letterSpacing:3, fontFamily:ff, outline:"none" }} />
+                {erroreChiave && <div style={{ color:"#C0392B", fontStyle:"italic", fontSize:13, textAlign:"center" }}>{erroreChiave}</div>}
+                <button onClick={() => verificaChiave(chiaveInput)} disabled={verifica || !chiaveInput} style={{ background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:16, fontWeight:"bold", letterSpacing:2, padding:"12px 36px", borderRadius:4, cursor: verifica || !chiaveInput ? "not-allowed" : "pointer", opacity: verifica || !chiaveInput ? 0.6 : 1, fontFamily:ff }}>
+                  {verifica ? "Verifica..." : "Entra a corte"}
+                </button>
+              </div>
+            )}
+
+            {accesso && !started && !loading && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:"clamp(12px,2.5vw,20px)", padding:"clamp(4px,1vw,12px) 0" }}>
                 {/* Immagine animata e non video: le immagini partono sempre da sole,
                     mentre alcuni telefoni bloccano i video finché non si tocca lo schermo */}

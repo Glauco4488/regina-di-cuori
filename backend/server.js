@@ -8,6 +8,37 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// ─────────────────────────────────────────────────────────────
+// ACCESSO CON PASSWORD — protegge il credito Anthropic ed ElevenLabs.
+// La password sta SOLO su Render (variabile PASSWORD_ACCESSO), mai nel codice:
+// il repository è pubblico. Se la variabile manca, la Regina non riceve nessuno.
+// L'app manda la password nell'intestazione "x-chiave" di ogni richiesta.
+// ─────────────────────────────────────────────────────────────
+app.set("trust proxy", 1); // Render sta dietro un proxy: serve per leggere l'indirizzo vero
+const PASSWORD_ACCESSO = process.env.PASSWORD_ACCESSO || "";
+
+app.post("/api/accesso", (req, res) => {
+  const { password } = req.body || {};
+  res.json({ ok: !!PASSWORD_ACCESSO && password === PASSWORD_ACCESSO });
+});
+
+// Tetto per indirizzo: al massimo 150 richieste all'ora
+const richiestePerIP = new Map();
+function troppeRichieste(ip) {
+  const adesso = Date.now();
+  const recenti = (richiestePerIP.get(ip) || []).filter(t => adesso - t < 60 * 60 * 1000);
+  recenti.push(adesso);
+  richiestePerIP.set(ip, recenti);
+  return recenti.length > 150;
+}
+
+app.use("/api", (req, res, next) => {
+  if (!PASSWORD_ACCESSO) return res.status(503).json({ error: "Accesso non configurato sul server" });
+  if (req.get("x-chiave") !== PASSWORD_ACCESSO) return res.status(401).json({ error: "Accesso non autorizzato" });
+  if (troppeRichieste(req.ip)) return res.status(429).json({ error: "Troppe richieste in poco tempo. Riprova più tardi." });
+  next();
+});
+
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 const VOICE_ID = "PGzgufLTCZyBEIdThUDC";
