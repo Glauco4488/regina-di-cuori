@@ -286,11 +286,26 @@ const Archivio = ({ chiudi }) => {
 
 // Il filmato di presentazione, a tutto schermo: verticale sui telefoni in piedi, orizzontale altrove
 function Presentazione({ chiudi }) {
+  const video = useRef(null)
+  const [attesa, setAttesa] = useState('Caricamento…')
+  // se la rete si inceppa, si riprende dal punto in cui si era, invece di restare fermi
+  const riprendi = () => {
+    const v = video.current
+    if (!v || v.ended) return
+    const t = v.currentTime
+    setTimeout(() => {
+      if (!video.current || v.ended || v.currentTime > t + 0.5) return
+      v.load(); v.currentTime = t; v.play()?.catch(() => {})
+    }, 4000)
+  }
   const verticale = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(orientation: portrait)').matches
   // fuori dalla cornice dell'app, che altrimenti la rimpicciolirebbe
   return createPortal(
     <div role="dialog" aria-label="Presentazione" onClick={chiudi} style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <video src={verticale ? '/presentazione-verticale.mp4' : '/presentazione-orizzontale.mp4'} autoPlay controls playsInline onEnded={chiudi} onClick={e => e.stopPropagation()}
+      {attesa && <div style={{ position: 'fixed', left: 0, right: 0, bottom: 24, textAlign: 'center', color: '#D4AF37', fontStyle: 'italic', pointerEvents: 'none', zIndex: 1 }}>{attesa}</div>}
+      <video ref={video} src={verticale ? '/presentazione-verticale.mp4' : '/presentazione-orizzontale.mp4'} autoPlay controls playsInline preload="auto" onEnded={chiudi} onClick={e => e.stopPropagation()}
+        onWaiting={() => setAttesa('Caricamento…')} onPlaying={() => setAttesa('')} onCanPlay={() => setAttesa('')}
+        onStalled={riprendi} onError={() => setAttesa('Il filmato non si carica: tocca ✕ e riprova.')}
         style={{ maxWidth: '100vw', maxHeight: '100vh', width: verticale ? 'auto' : '100%', height: verticale ? '100%' : 'auto', background: '#000' }} />
       <button onClick={chiudi} aria-label="Chiudi la presentazione" style={{ position: 'fixed', top: 12, right: 12, width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.5)', background: 'rgba(0,0,0,0.6)', color: 'white', fontSize: 20, cursor: 'pointer' }}>✕</button>
     </div>,
