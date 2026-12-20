@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { senzaRipetizioni } from "./voce";
+import { leggiUdienze, conservaUdienza, eliminaUdienza, dataUdienza, nomeFile } from "./archivio";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3002";
 
@@ -209,6 +210,81 @@ const smascheramentoInTesto = (d) => {
   return righe.join("\n");
 };
 
+// Tutta l'udienza in un file di testo: dialogo, sentenza e smascheramento
+const scaricaUdienza = ({ id, messaggi, smascheramento }) => {
+  const dialogo = messaggi.map(m => `${m.role === "assistant" ? "REGINA DI CUORI" : "SUDDITO"}:\n${m.content}`).join("\n\n---\n\n");
+  const extra = smascheramento ? "\n\n" + smascheramentoInTesto(smascheramento) : "";
+  const blob = new Blob([`UDIENZA REALE\n${dataUdienza(id)}\n${"=".repeat(40)}\n\n${dialogo}${extra}\n`], { type:"text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nomeFile(id);
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000); // sul telefono lo scaricamento può partire in ritardo
+};
+
+const ff = "Georgia, 'Palatino Linotype', Palatino, serif";
+const stileTasto = { background:"transparent", border:"1px solid #D4AF37", borderRadius:4, color:"#D4AF37", fontSize:14, padding:"9px 14px", cursor:"pointer", fontFamily:ff };
+
+// ── Le udienze salvate: elenco e rilettura ──
+const Archivio = ({ chiudi }) => {
+  const [lista, setLista] = useState(leggiUdienze);
+  const [aperta, setAperta] = useState(null);
+  const [daEliminare, setDaEliminare] = useState(null);
+  const [errore, setErrore] = useState(false);
+  const elimina = (id) => {
+    setErrore(!eliminaUdienza(id));
+    setLista(leggiUdienze()); setDaEliminare(null); setAperta(null);
+  };
+  const tastoElimina = (id) => daEliminare === id
+    ? <><button onClick={() => elimina(id)} style={{ ...stileTasto, background:"#8B1A1A" }}>Elimina per sempre</button>
+        <button onClick={() => setDaEliminare(null)} style={stileTasto}>Annulla</button></>
+    : <button onClick={() => setDaEliminare(id)} style={{ ...stileTasto, border:"1px solid #8B1A1A", color:"#d07070" }}>Elimina</button>;
+  const contenitore = { textAlign:"left", color:"#f0dccb", fontSize:"clamp(14px,3.4vw,16px)", lineHeight:1.65, padding:"4px 14px 64px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box" };
+
+  if (aperta) return (
+    <div style={contenitore}>
+      <div style={{ display:"flex", flexWrap:"wrap", gap:8, marginBottom:14 }}>
+        <button onClick={() => { setAperta(null); setDaEliminare(null); }} style={stileTasto}>← Elenco</button>
+        <button onClick={() => scaricaUdienza(aperta)} style={stileTasto}>💾 Scarica</button>
+        {tastoElimina(aperta.id)}
+      </div>
+      <div style={{ color:"#D4AF37", marginBottom:12 }}>{dataUdienza(aperta.id)}</div>
+      {aperta.messaggi.map((m, i) => (
+        <div key={i} style={{ marginBottom:14 }}>
+          <div style={{ fontSize:12, letterSpacing:1, color: m.role === "assistant" ? "#D4AF37" : "#b08080" }}>{m.role === "assistant" ? "Regina di Cuori" : "Suddito"}</div>
+          <div style={{ whiteSpace:"pre-wrap" }}>{m.content}</div>
+        </div>
+      ))}
+      {aperta.smascheramento && <div style={{ margin:"28px -14px 0" }}><Smascheramento dati={aperta.smascheramento}/></div>}
+    </div>
+  );
+
+  return (
+    <div style={contenitore}>
+      <button onClick={chiudi} style={stileTasto}>← Torna a corte</button>
+      <div style={{ color:"#D4AF37", fontSize:"clamp(17px,4vw,21px)", margin:"16px 0 4px" }}>Udienze salvate</div>
+      <div style={{ color:"#b08080", fontSize:13, marginBottom:14 }}>Sono conservate solo su questo dispositivo. Scarica quelle che vuoi tenere al sicuro.</div>
+      {errore && <div style={{ color:"#ff9999", marginBottom:12 }}>Non sono riuscita a eliminare l'udienza.</div>}
+      {!lista.length && <p style={{ color:"#b08080", fontStyle:"italic" }}>Nessuna udienza, per ora.</p>}
+      {lista.map(u => {
+        const prima = u.messaggi.find(m => m.role === "user")?.content || "";
+        return (
+          <Scheda key={u.id}>
+            <div style={{ color:"#D4AF37" }}>{dataUdienza(u.id)}</div>
+            <div style={{ color:"#b08080", fontSize:13 }}>{u.conclusa ? "conclusa" : "interrotta"}{u.smascheramento ? " · con smascheramento" : ""}</div>
+            <div style={{ fontStyle:"italic", margin:"6px 0 10px" }}>«{prima.length > 110 ? prima.slice(0, 110) + "…" : prima}»</div>
+            <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
+              <button onClick={() => { setAperta(u); setDaEliminare(null); }} style={stileTasto}>Apri</button>
+              <button onClick={() => scaricaUdienza(u)} style={stileTasto}>💾 Scarica</button>
+              {tastoElimina(u.id)}
+            </div>
+          </Scheda>
+        );
+      })}
+    </div>
+  );
+};
+
 export default function App() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -231,6 +307,9 @@ export default function App() {
   const [verifica, setVerifica] = useState(false);
   const [smasch, setSmasch] = useState(null);             // null | "attesa" | dati | { errore }      // il suddito è uscito con «Esci»
 
+  const [archivio, setArchivio] = useState(false);        // si guardano le udienze salvate
+  const [nonSalvata, setNonSalvata] = useState(false);    // il dispositivo non ha potuto conservare l'udienza
+  const idUdienzaRef = useRef(0);          // ora d'inizio: identifica l'udienza nell'archivio
   const frameRef = useRef(null);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
@@ -259,7 +338,6 @@ export default function App() {
   const busyRef = useRef(false);           // attesa della risposta o Regina che parla
   const finishedRef = useRef(false);
   const sendRef = useRef(null);
-  const ff = "Georgia, 'Palatino Linotype', Palatino, serif";
 
   // Come in Socrate: il turno del suddito si chiude quando tocca «Parla» oppure dopo
   // un lungo silenzio, che lascia il tempo di pensare senza spedire la frase a metà
@@ -778,7 +856,8 @@ export default function App() {
   const startAudience = async () => {
     const udienza = udienzaRef.current;
     const superata = () => udienza !== udienzaRef.current;
-    setCongedato(false);
+    idUdienzaRef.current = Date.now();
+    setCongedato(false); setNonSalvata(false);
     unlockAudio();
     beginBusy();
     setError(null); setStarted(true); setLoading(true); setMessages([]); setFinished(false);
@@ -909,16 +988,25 @@ export default function App() {
     }
   };
 
+  // L'udienza com'è adesso, pronta per l'archivio o per il file
+  const udienzaAttuale = () => ({
+    id: idUdienzaRef.current,
+    conclusa: finished,
+    messaggi: messages.filter(m => !m.hidden).map(({ role, content }) => ({ role, content })),
+    smascheramento: smasch && smasch.argomenti ? smasch : null,
+  });
+
+  // Salvataggio automatico a ogni battuta, alla sentenza e allo smascheramento
+  // (non a ogni lettera che compare: conta il numero delle battute, non il testo mostrato)
+  const numeroBattute = messages.length;
+  useEffect(() => {
+    if (!started || !messages.some(m => m.role === "user" && !m.hidden)) return;
+    setNonSalvata(!conservaUdienza(udienzaAttuale()));
+  }, [numeroBattute, finished, smasch, started]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const saveDialog = () => {
-    const visible = messages.filter(m => !m.hidden);
-    if (!visible.length) return;
-    const text = visible.map(m => m.role==="assistant" ? `REGINA DI CUORI:\n${m.content}` : `SUDDITO:\n${m.content}`).join("\n\n---\n\n");
-    const extra = smasch && smasch.argomenti ? "\n\n" + smascheramentoInTesto(smasch) : "";
-    const blob = new Blob([`UDIENZA REALE\n${"=".repeat(40)}\n\n${text}${extra}`], { type:"text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = "udienza-regina-di-cuori.txt"; a.click();
-    URL.revokeObjectURL(url);
+    const u = udienzaAttuale();
+    if (u.messaggi.length) scaricaUdienza(u);
   };
 
   const resetDialog = () => {
@@ -1011,6 +1099,8 @@ export default function App() {
 
           {error && <div style={{ marginBottom:8, background:"rgba(180,0,0,0.3)", border:"1px solid #C0392B", borderRadius:6, padding:"8px 14px", color:"#ff9999", fontSize:13, fontStyle:"italic", flexShrink:0 }}>⚠ {error}</div>}
 
+          {started && nonSalvata && <div style={{ marginBottom:8, color:"#ff9999", fontSize:13, fontStyle:"italic", flexShrink:0, textAlign:"center" }}>⚠ Salvataggio automatico non riuscito: tocca «Salva» prima di uscire.</div>}
+
           {started && !(smasch && smasch.argomenti) && (
             <div style={{ display:"flex", justifyContent:"center", marginBottom:4, flexShrink:0 }}>
               <video ref={avviaVideo} poster="/regina-attesa.jpg" autoPlay loop muted playsInline preload="auto" onClick={interrompiRegina} title="Tocca Sua Maestà per interromperla" style={{ width:"clamp(84px, min(20vw, 17vh), 170px)", borderRadius:8, border:"2px solid #8B1A1A", boxShadow:"0 0 18px rgba(192,57,43,0.5)", cursor:"pointer" }}>
@@ -1025,7 +1115,7 @@ export default function App() {
             </span>
             {started && (
               <div style={{ display:"flex", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:6 }}>
-                <button onClick={saveDialog} title="Salva il dialogo" style={{ background:"transparent", border:"1px solid #5a3a1a", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>💾 Salva</button>
+                <button onClick={saveDialog} title="Scarica tutta l'udienza in un file" style={{ background:"transparent", border:"1px solid #5a3a1a", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>💾 Salva</button>
                 <button onClick={resetDialog} title="Nuova udienza" style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#b05050", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>↺ Nuova</button>
                 {!finished && (
                   <button onClick={concludi} disabled={loading || userCount === 0} title="Concludi l'udienza: sentenza e smascheramento" style={{ background:"transparent", border:"1px solid #D4AF37", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor: loading || userCount === 0 ? "not-allowed" : "pointer", opacity: loading || userCount === 0 ? 0.45 : 1, fontFamily:ff }}>⚖ Concludi</button>
@@ -1049,7 +1139,9 @@ export default function App() {
               </div>
             )}
 
-            {accesso && !started && !loading && (
+            {accesso && !started && archivio && <Archivio chiudi={() => setArchivio(false)}/>}
+
+            {accesso && !started && !loading && !archivio && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:"clamp(12px,2.5vw,20px)", padding:"clamp(4px,1vw,12px) 0" }}>
                 {/* Immagine animata e non video: le immagini partono sempre da sole,
                     mentre alcuni telefoni bloccano i video finché non si tocca lo schermo */}
@@ -1066,6 +1158,7 @@ export default function App() {
                 <button onClick={startAudience} style={{ background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(14px,3.5vw,18px)", fontWeight:"bold", letterSpacing:2, padding:"clamp(12px,3vw,18px) clamp(28px,7vw,52px)", borderRadius:4, cursor:"pointer", fontFamily:ff, boxShadow:"0 0 20px rgba(212,175,55,0.2)" }}>
                   Chiedi Udienza
                 </button>
+                <button onClick={() => setArchivio(true)} style={stileTasto}>📜 Udienze salvate</button>
                 <div style={{ color:"#3d1a1a", fontSize:"clamp(9px,1.8vw,11px)", fontStyle:"italic", textAlign:"center" }}>
                   Attenzione: potreste non avere la testa al termine dell'udienza.
                 </div>
@@ -1145,6 +1238,7 @@ export default function App() {
                 🔍 Smascheramento
               </button>
             )}
+            <button onClick={saveDialog} style={{ ...stileTasto, fontSize:"clamp(13px,3vw,16px)", padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)" }}>💾 Salva tutto</button>
             <button onClick={resetDialog} style={{ background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(13px,3vw,16px)", fontWeight:"bold", letterSpacing:2, padding:"clamp(10px,2vw,14px) clamp(16px,4vw,30px)", borderRadius:4, cursor:"pointer", fontFamily:ff }}>
               Nuova Udienza
             </button>
