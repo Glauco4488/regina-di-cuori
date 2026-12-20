@@ -489,8 +489,17 @@ export default function App() {
   // Il sottotitolo è diviso in segmenti brevi, come al cinema: prima le frasi
   // (dopo . ! ? …), poi, se una frase è lunga, ai segni , ; : e trattini, e in
   // ultima istanza tra le parole. Ogni segmento sta in due righe circa.
-  const MAX_SEGMENTO = 80;
+  // La lunghezza dei segmenti si adatta allo schermo: sul telefono il sottotitolo
+  // è stretto e 80 caratteri occupano quattro righe, e l'ultima veniva tagliata.
+  const maxSegmento = () => {
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1000;
+    const corpo = Math.min(24, Math.max(17, vw * 0.038));          // come fontSize del sottotitolo
+    const larghezza = Math.min(vw, 760) * 0.8 - 16;                // come maxWidth 80% e padding
+    const perRiga = larghezza / (corpo * 0.55);
+    return Math.max(36, Math.min(80, Math.floor(perRiga * 2)));    // circa due righe
+  };
   const iniziSegmenti = (text) => {
+    const MAX_SEGMENTO = maxSegmento();
     const inizi = [];
     const frasi = [];
     const reFrase = /[.!?…]+[»"”')]*\s+/g;
@@ -514,7 +523,7 @@ export default function App() {
       for (const t of tagli) {
         if (t - inizio > MAX_SEGMENTO && prec > inizio) { inizi.push(prec); inizio = prec; }
         // un pezzo da solo ancora troppo lungo: si taglia tra le parole
-        while (t - inizio > MAX_SEGMENTO * 1.4) {
+        while (t - inizio > MAX_SEGMENTO * 1.2) {
           let k = text.lastIndexOf(" ", inizio + MAX_SEGMENTO);
           if (k <= inizio) k = text.indexOf(" ", inizio + MAX_SEGMENTO);
           if (k < 0 || k >= t) break;
@@ -583,8 +592,9 @@ export default function App() {
       if (chars >= total || elapsed > durationMs + 1500) {
         clearInterval(revealIntervalRef.current);
         revealIntervalRef.current = null;
-        revealTargetRef.current = null;
+        // se il tempo è scaduto prima della fine, si mostra comunque l'ultima frase intera
         if (chars < total) finishActiveReveal();
+        revealTargetRef.current = null;
       }
     }, 35);
   };
@@ -1208,7 +1218,7 @@ export default function App() {
                 {loading ? (
                   <div style={{ color:"#D4AF37", fontSize:28, letterSpacing:6 }}>{dots}</div>
                 ) : lastQueen && (
-                  <div style={{ maxWidth:"80%", padding:"0 8px", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.5, maxHeight:"4.6em", overflow:"hidden", textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
+                  <div style={{ maxWidth:"80%", padding:"0 8px", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.5, maxHeight:"6.1em", overflow:"hidden", textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
                     {lastQueen.displayContent ?? lastQueen.content}
                   </div>
                 )}
