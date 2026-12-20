@@ -331,6 +331,9 @@ export default function App() {
   const inputRef = useRef(null);
   const audioCtxRef = useRef(null);
   const sourceRef = useRef(null);
+  const turnoVoceRef = useRef(0);          // cambia a ogni interruzione: i pezzi di voce ancora in arrivo si scartano
+  const parlaRef = useRef(false);          // la Regina sta pronunciando una battuta (anche tra un pezzo e l'altro)
+  const [battuteComplete, setBattuteComplete] = useState(0); // per salvare la battuta quando è arrivata tutta
   const recorderRef = useRef(null);        // registratore del turno in corso
   const streamRef = useRef(null);          // microfono aperto
   const sorgenteMicRef = useRef(null);
@@ -357,7 +360,7 @@ export default function App() {
 
   // Come in Socrate: il turno del suddito si chiude quando tocca «Parla» oppure dopo
   // un lungo silenzio, che lascia il tempo di pensare senza spedire la frase a metà
-  const SILENZIO_DOPO_PAROLA = 4000;   // dopo aver parlato, 4 secondi di silenzio chiudono il turno
+  const SILENZIO_DOPO_PAROLA = 2500;   // dopo aver parlato, due secondi e mezzo di silenzio chiudono il turno
   const REGISTRAZIONE_MAX = 120000;    // un turno non supera i due minuti
   // Su Android l'ascolto continuo non è affidabile (dopo gli aggiornamenti di sistema può
   // non restituire nulla): lì si ascolta una frase alla volta e il microfono si riaccende
@@ -416,6 +419,8 @@ export default function App() {
 
   // Ferma la voce senza far ripartire l'ascolto (chi chiama decide che cosa fare dopo)
   const stopAudio = () => {
+    turnoVoceRef.current++;
+    parlaRef.current = false;
     const src = sourceRef.current;
     sourceRef.current = null;
     if (src) { try { src.stop(); } catch(e) {} }
@@ -452,9 +457,9 @@ export default function App() {
   };
 
   // Scarica la voce con i tempi di ogni carattere: { buffer, fine } oppure null
-  const fetchAudio = async (text) => {
+  const fetchAudio = async (text, prima = "") => {
     try {
-      const res = await fetchConRiprova(`${BACKEND_URL}/api/voce`, { text });
+      const res = await fetchConRiprova(`${BACKEND_URL}/api/voce`, { text, ...(prima ? { prima } : {}) });
       if (!res.ok) return null;
       const { audio, fine = [] } = await res.json();
       const ctx = audioCtxRef.current;
@@ -472,7 +477,9 @@ export default function App() {
   // Suona la voce; quando finisce da sola si chiama onEnd (non se viene fermata con stopAudio)
   const playBuffer = (audioBuffer, onEnd) => {
     if (!audioBuffer || !audioCtxRef.current) return false;
-    stopAudio();
+    const vecchia = sourceRef.current;
+    sourceRef.current = null;
+    if (vecchia) { try { vecchia.stop(); } catch(e) {} }
     const source = audioCtxRef.current.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(audioCtxRef.current.destination);
@@ -641,6 +648,53 @@ export default function App() {
     }
     if (!res.ok) throw new Error(`errore del server (${res.status})`);
     return await res.json();
+  };
+
+  // La battuta arriva frase per frase mentre Claude la scrive: onFrase(frase, dopo)
+  // si chiama a ogni frase intera. Se il flusso non è disponibile si ripiega sulla
+  // risposta intera. Restituisce { reply, isFinale }.
+  const chiediBattuta = async (msgs, foto, finale, onFrase) => {
+    const corpo = { messages: msgs, ...(foto ? { foto } : {}), ...(finale ? { finale: true } : {}), ...(minorenne ? { minorenne: true } : {}) };
+    let res;
+    try {
+      res = await fetchConRiprova(`${BACKEND_URL}/api/chat-flusso`, corpo);
+    } catch(e) {
+      throw new Error("la connessione con la corte si è interrotta");
+    }
+    if (res.status === 404 || !res.body) {
+      // server non ancora aggiornato: la vecchia strada, tutta in una volta
+      const data = await callBackend(msgs, foto, finale);
+      if (data.reply) onFrase(data.reply, "");
+      return data;
+    }
+    if (!res.ok) throw new Error(`errore del server (${res.status})`);
+    const lettore = res.body.getReader();
+    const decodifica = new TextDecoder();
+    let resto = "", reply = "", isFinale = false, concluso = false;
+    const riga = (r) => {
+      if (!r.trim()) return;
+      let o; try { o = JSON.parse(r); } catch(e) { return; }
+      if (o.frase) { reply += o.frase + (o.dopo || " "); onFrase(o.frase, o.dopo || " "); }
+      if (o.fine) { concluso = true; isFinale = !!o.isFinale; }
+      if (o.errore && !reply) throw new Error(o.errore);
+    };
+    try {
+      for (;;) {
+        const { value, done } = await lettore.read();
+        if (done) break;
+        resto += decodifica.decode(value, { stream: true });
+        const righe = resto.split("\n");
+        resto = righe.pop();
+        righe.forEach(riga);
+      }
+      riga(resto);
+    } catch(e) {
+      if (!reply) throw new Error(e instanceof TypeError ? "la connessione con la corte si è interrotta" : e.message);
+    }
+    if (!reply.trim()) throw new Error("la Regina è rimasta senza parole");
+    // Un flusso interrotto a metà: la Regina dice ciò che ha detto, e l'udienza prosegue
+    if (!concluso) console.warn("Battuta interrotta prima della fine");
+    return { reply: reply.trim(), isFinale };
   };
 
   // ── Microfono ───────────────────────────────────────────────────────────
@@ -834,7 +888,7 @@ export default function App() {
 
   // Tocco sul video della Regina mentre parla: la si interrompe e si passa all'ascolto
   const interrompiRegina = () => {
-    if (!sourceRef.current) return;
+    if (!sourceRef.current && !parlaRef.current) return;
     stopAudio();
     finishActiveReveal();
     resumeListening();
@@ -847,7 +901,7 @@ export default function App() {
     setError(null);
     turnMicOn();
     // Se la Regina sta ancora parlando, il suddito la interrompe
-    if (sourceRef.current) { stopAudio(); finishActiveReveal(); }
+    if (sourceRef.current || parlaRef.current) { stopAudio(); finishActiveReveal(); }
     if (!loading) resumeListening();
   };
 
@@ -865,17 +919,53 @@ export default function App() {
     pauseRecognition();
   };
 
-  // La Regina pronuncia la sua battuta; finita la voce, il suddito riprende la parola
-  const speakReply = (index, reply, audio, dopo = null) => {
-    const seguito = () => { if (dopo) dopo(); else resumeListening(); };
-    if (audio && playBuffer(audio.buffer, () => { finishActiveReveal(); seguito(); })) {
-      revealText(index, reply, audio.buffer.duration * 1000, audio.fine);
-    } else {
-      // Senza voce il dialogo continua: il testo scorre e poi si torna ad ascoltare
-      const durationMs = Math.max(1500, reply.length * 45);
-      revealText(index, reply, durationMs);
-      resumeTimerRef.current = setTimeout(() => seguito(), durationMs + 300);
-    }
+  // La voce a pezzi: la prima frase si fa pronunciare appena arriva, le altre si
+  // preparano mentre la Regina parla. Ogni pezzo porta con sé il testo precedente,
+  // perché ElevenLabs ne continui l'intonazione.
+  const creaVoce = (index, alTermine) => {
+    const turno = turnoVoceRef.current;
+    const valida = () => turno === turnoVoceRef.current;
+    const pezzi = [];
+    let attesa = "", prima = "", finito = false, inCorso = false, i = 0;
+    parlaRef.current = true;
+    const chiudiPezzo = () => {
+      const testo = attesa.trim();
+      attesa = "";
+      if (!testo || !valida()) return;
+      pezzi.push({ testo, audio: fetchAudio(testo, prima.trim()) });
+      prima += testo + " ";
+      avanza();
+    };
+    const avanza = () => {
+      if (inCorso || !valida()) return;
+      if (i >= pezzi.length) {
+        if (finito) { parlaRef.current = false; finishActiveReveal(); alTermine(); }
+        return;
+      }
+      inCorso = true;
+      const p = pezzi[i++];
+      p.audio.then(a => {
+        if (!valida()) return;
+        const prossimo = () => { inCorso = false; avanza(); };
+        if (a && playBuffer(a.buffer, () => { finishActiveReveal(); prossimo(); })) {
+          revealText(index, p.testo, a.buffer.duration * 1000, a.fine);
+        } else {
+          // Senza voce il dialogo continua: il testo scorre e poi si va avanti
+          const durationMs = Math.max(1500, p.testo.length * 45);
+          revealText(index, p.testo, durationMs);
+          resumeTimerRef.current = setTimeout(() => { if (valida()) prossimo(); }, durationMs + 300);
+        }
+      });
+    };
+    return {
+      // la prima frase parte subito se non è una semplice esclamazione; poi pezzi più lunghi
+      aggiungi: (frase, dopo) => {
+        if (!valida()) return;
+        attesa += frase + dopo;
+        if (attesa.trim().length >= (pezzi.length === 0 ? 25 : 160)) chiudiPezzo();
+      },
+      termina: () => { chiudiPezzo(); finito = true; avanza(); },
+    };
   };
 
   // ── Udienza ─────────────────────────────────────────────────────────────
@@ -907,19 +997,30 @@ export default function App() {
       // La prima occhiata: la Regina accoglie il suddito guardandolo
       const foto = minorenne ? null : await scattaFoto();
       if (superata()) return;
-      const data = await callBackend(initialHistory, foto);
+      const voce = creaVoce(1, () => resumeListening());
+      let detto = "";
+      await chiediBattuta(initialHistory, foto, false, (frase, dopo) => {
+        if (superata()) return;
+        const primo = !detto;
+        detto += frase + dopo;
+        const testo = detto.trim();
+        if (primo) {
+          setMessages([
+            { role:"user", content:"Presentati e inizia l'udienza.", hidden:true },
+            { role:"assistant", content:testo, displayContent:"" },
+          ]);
+          setLoading(false);
+        } else {
+          setMessages(prev => prev.map((m, k) => k === 1 ? { ...m, content: testo } : m));
+        }
+        voce.aggiungi(frase, dopo);
+      });
       if (superata()) return;
-      if (!data.reply) throw new Error("la Regina è rimasta senza parole");
-      const audio = await fetchAudio(data.reply);
-      if (superata()) return;
-      setMessages([
-        { role:"user", content:"Presentati e inizia l'udienza.", hidden:true },
-        { role:"assistant", content:data.reply, displayContent:"" },
-      ]);
-      setLoading(false);
-      speakReply(1, data.reply, audio);
+      voce.termina();
+      setBattuteComplete(n => n + 1);
     } catch(e) {
       if (superata()) return;
+      stopAudio();
       setLoading(false);
       turnMicOff();
       busyRef.current = false;
@@ -958,23 +1059,36 @@ export default function App() {
         foto = await scattaFoto();
         if (superata()) return;
       }
-      const data = await callBackend(historyForBackend, foto, finale);
-      if (superata()) return;
-      if (!data.reply) throw new Error("la Regina è rimasta senza parole");
-      const audio = await fetchAudio(data.reply);
-      if (superata()) return;
       const assistantIndex = newMessages.length;
-      setMessages([...newMessages, { role:"assistant", content:data.reply, displayContent:"" }]);
+      const esito = { isFinale: false };
+      // Dopo la sentenza il microfono resta spento: lo smascheramento lo avvia il suddito col pulsante
+      const voce = creaVoce(assistantIndex, () => { if (!esito.isFinale) resumeListening(); });
+      let detto = "";
+      const data = await chiediBattuta(historyForBackend, foto, finale, (frase, dopo) => {
+        if (superata()) return;
+        const primo = !detto;
+        detto += frase + dopo;
+        const testo = detto.trim();
+        if (primo) {
+          setMessages([...newMessages, { role:"assistant", content:testo, displayContent:"" }]);
+          setLoading(false);
+        } else {
+          setMessages(prev => prev.map((m, k) => k === assistantIndex ? { ...m, content: testo } : m));
+        }
+        voce.aggiungi(frase, dopo);
+      });
+      if (superata()) return;
       if (data.isFinale) {
+        esito.isFinale = true;
         finishedRef.current = true;
         setFinished(true);
         turnMicOff();
       }
-      setLoading(false);
-      // Dopo la sentenza il microfono resta spento: lo smascheramento lo avvia il suddito col pulsante
-      speakReply(assistantIndex, data.reply, audio, data.isFinale ? () => {} : null);
+      voce.termina();
+      setBattuteComplete(n => n + 1);
     } catch(e) {
       if (superata()) return;
+      stopAudio();
       // La battuta rimasta senza risposta torna nel riquadro: basta toccare «Parla» per riprovare
       setMessages(previous);
       setInput(text);
@@ -1029,7 +1143,7 @@ export default function App() {
   useEffect(() => {
     if (!started || !messages.some(m => m.role === "user" && !m.hidden)) return;
     setNonSalvata(!conservaUdienza(udienzaAttuale()));
-  }, [numeroBattute, finished, smasch, started]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [numeroBattute, battuteComplete, finished, smasch, started]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveDialog = () => {
     const u = udienzaAttuale();
@@ -1248,7 +1362,7 @@ export default function App() {
 
         {started && !finished && (
           <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(26px,4vw,36px) 34px", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:0, flexShrink:0 }}>
-            <textarea ref={inputRef} value={loading && lastUser ? lastUser.content : input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading || trascrivendo} placeholder={trascrivendo ? "Trascrivo le tue parole…" : isListening ? (parlando ? "Ti ascolto… quando hai finito tocca «Parla»" : "Ti ascolto: parla pure") : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per parlare") : minorenne ? "Osa scrivere alla Regina…" : "Osa parlare alla Regina…")} rows={3}
+            <textarea ref={inputRef} value={loading && lastUser ? lastUser.content : input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading || trascrivendo} placeholder={trascrivendo ? "Trascrivo le tue parole…" : isListening ? (parlando ? "Ti ascolto… quando hai finito tocca «Parla»" : "Ti ascolto: parla pure") : (micOn ? (loading || sourceRef.current || parlaRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per parlare") : minorenne ? "Osa scrivere alla Regina…" : "Osa parlare alla Regina…")} rows={3}
               style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
               onBlur={e => e.target.style.borderColor="#8B1A1A"}

@@ -29,7 +29,7 @@ function troppeRichieste(ip) {
   const recenti = (richiestePerIP.get(ip) || []).filter(t => adesso - t < 60 * 60 * 1000);
   recenti.push(adesso);
   richiestePerIP.set(ip, recenti);
-  return recenti.length > 150;
+  return recenti.length > 300; // la voce ora arriva a pezzi: qualche richiesta in più per battuta
 }
 
 app.use("/api", (req, res, next) => {
@@ -232,11 +232,12 @@ function fixStressForSpeech(text) {
 const AVVIO_CON_SGUARDO = "[Indicazione interna: si apre l'udienza. Guarda chi ti sta davanti: presentati con magnificenza e accoglilo con una battuta bonaria su come è vestito o su un dettaglio che vedi, da cui deduci subito, con una ragione che sembra impeccabile, la tua prima tesi sorprendente.]";
 const OCCHIATA = "[Indicazione interna: insieme a questa risposta del suddito ricevi una nuova occhiata. Se noti un dettaglio nuovo del suo abito, di ciò che ha con sé o dell'ambiente, usalo in mezza frase come argomento contro di lui; se non c'è nulla di nuovo, non parlarne e prosegui.]";
 
-app.post("/api/chat", async (req, res) => {
-  const { messages, foto, finale, minorenne } = req.body;
+// Prepara la richiesta a Claude per una battuta della Regina (usata con e senza flusso)
+function preparaBattuta(body) {
+  const { messages, foto, finale, minorenne } = body || {};
   // L'occhiata (facoltativa) è un fotogramma piccolo, usato solo per questa risposta e mai salvato
   const fotoValida = minorenne !== true && typeof foto === "string" && foto.length < 400000 ? foto : null;
-  if (!Array.isArray(messages)) return res.status(400).json({ error: "Messaggi mancanti" });
+  if (!Array.isArray(messages)) return null;
   let cleanMessages = messages.map(({ role, content }) => ({ role, content }));
   // Il frontend nasconde il primo messaggio dell'utente: lo ripristiniamo
   // perché la conversazione deve cominciare con un turno dell'utente.
@@ -250,7 +251,7 @@ app.post("/api/chat", async (req, res) => {
   if (isLastMessage && cleanMessages[cleanMessages.length - 1].role !== "user") {
     cleanMessages.push({ role: "user", content: CHIUSURA_SENZA_PAROLE });
   }
-  try {
+  {
     const systemToUse = [
       minorenne === true ? SYSTEM_PROMPT.replace("teatrale, seducente e magnificamente assurdo", "teatrale, spiritoso e magnificamente assurdo") : SYSTEM_PROMPT,
       isLastMessage ? SENTENZA_FINALE : null,
@@ -270,18 +271,70 @@ app.post("/api/chat", async (req, res) => {
         ] },
       ];
     }
-    const response = await client.messages.create({
-      model: process.env.REGINA_MODEL || "claude-sonnet-4-6",
-      max_tokens: 1024,
-      system: systemToUse,
-      messages: messaggiPerClaude,
-    });
+    return {
+      isFinale: isLastMessage,
+      richiesta: {
+        model: process.env.REGINA_MODEL || "claude-sonnet-4-6",
+        max_tokens: 1024,
+        system: systemToUse,
+        messages: messaggiPerClaude,
+      },
+    };
+  }
+}
+
+app.post("/api/chat", async (req, res) => {
+  const battuta = preparaBattuta(req.body);
+  if (!battuta) return res.status(400).json({ error: "Messaggi mancanti" });
+  try {
+    const response = await client.messages.create(battuta.richiesta);
     const reply = removeAsterisks(response.content[0].text);
-    res.json({ reply, isFinale: isLastMessage });
+    res.json({ reply, isFinale: battuta.isFinale });
   } catch (error) {
     console.error("Errore API Anthropic:", error.message);
     res.status(500).json({ error: "Errore del server" });
   }
+});
+
+// La stessa battuta, ma consegnata frase per frase mentre Claude la scrive: così
+// l'app può far preparare la voce della prima frase senza aspettare tutto il resto.
+// Ogni riga della risposta è un oggetto JSON: { frase } … e alla fine { fine, isFinale }.
+const FINE_FRASE = /[.!?…]+[»"”')]*\s+/g;
+app.post("/api/chat-flusso", async (req, res) => {
+  const battuta = preparaBattuta(req.body);
+  if (!battuta) return res.status(400).json({ error: "Messaggi mancanti" });
+  res.set({ "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache", "X-Accel-Buffering": "no" });
+  res.flushHeaders();
+  const manda = (o) => res.write(JSON.stringify(o) + "\n");
+  let grezzo = "";
+  let consegnato = 0;   // fin dove il testo grezzo è già stato mandato
+  const consegna = (finoA) => {
+    const crudo = grezzo.slice(consegnato, finoA);
+    const pezzo = removeAsterisks(crudo);
+    consegnato = finoA;
+    // dopo la frase: a capo se Claude è andato a capo, altrimenti uno spazio
+    if (pezzo) manda({ frase: pezzo, dopo: /\n\s*$/.test(crudo) ? "\n" : " " });
+  };
+  let chiuso = false;
+  req.on("close", () => { chiuso = true; });
+  try {
+    const flusso = client.messages.stream(battuta.richiesta);
+    flusso.on("text", (t) => {
+      grezzo += t;
+      // si consegnano solo frasi intere, e mai a metà di un *gesto tra asterischi*
+      FINE_FRASE.lastIndex = consegnato;
+      let m, ultima = -1;
+      while ((m = FINE_FRASE.exec(grezzo))) ultima = m.index + m[0].length;
+      if (ultima > consegnato && (grezzo.slice(consegnato, ultima).split("*").length - 1) % 2 === 0) consegna(ultima);
+    });
+    await flusso.finalMessage();
+    if (consegnato < grezzo.length) consegna(grezzo.length);
+    manda({ fine: true, isFinale: battuta.isFinale });
+  } catch (error) {
+    console.error("Errore API Anthropic (flusso):", error.message);
+    if (!chiuso) manda({ errore: "Errore del server" });
+  }
+  res.end();
 });
 
 app.post("/api/speak", async (req, res) => {
@@ -336,6 +389,8 @@ app.post("/api/voce", async (req, res) => {
         body: JSON.stringify({
           text: fixStressForSpeech(text.slice(0, 1200)),
           model_id: "eleven_multilingual_v2",
+          // il pezzo precedente della stessa battuta: l'intonazione prosegue senza stacchi
+          ...(typeof req.body.prima === "string" && req.body.prima ? { previous_text: fixStressForSpeech(req.body.prima.slice(-800)) } : {}),
           voice_settings: { stability: 0.45, similarity_boost: 0.80, style: 0.55, use_speaker_boost: true },
         }),
       }
@@ -433,4 +488,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { istruzioniDelTurno, ordineDellUdienza, SCHEMI };
+module.exports = { istruzioniDelTurno, ordineDellUdienza, SCHEMI, app };
