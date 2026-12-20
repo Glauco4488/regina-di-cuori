@@ -1169,14 +1169,15 @@ export default function App() {
 
             {started && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", gap:10, padding:"6px 0 48px", textAlign:"center" }}>
-                {loading ? (<>
-                  {lastUser && (
-                    <div style={{ maxWidth:"85%", color:"#8a6060", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.6, display:"-webkit-box", WebkitLineClamp:3, WebkitBoxOrient:"vertical", overflow:"hidden" }}>
-                      «{lastUser.content}»
-                    </div>
-                  )}
+                {/* Le parole del suddito, come sono state trascritte: restano fino alla battuta successiva */}
+                {lastUser && (
+                  <div style={{ maxWidth:"85%", flexShrink:0, color:"#d9b8a8", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.5, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden" }}>
+                    <span style={{ fontStyle:"normal", color:"#D4AF37" }}>Hai detto:</span> «{lastUser.content}»
+                  </div>
+                )}
+                {loading ? (
                   <div style={{ color:"#D4AF37", fontSize:28, letterSpacing:6 }}>{dots}</div>
-                </>) : lastQueen && (
+                ) : lastQueen && (
                   <div style={{ maxWidth:"80%", padding:"0 8px", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.5, maxHeight:"4.6em", overflow:"hidden", textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
                     {lastQueen.displayContent ?? lastQueen.content}
                   </div>
@@ -1207,7 +1208,7 @@ export default function App() {
 
         {started && !finished && (
           <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(26px,4vw,36px) 34px", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:0, flexShrink:0 }}>
-            <textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading || trascrivendo} placeholder={trascrivendo ? "Trascrivo le tue parole…" : isListening ? (parlando ? "Ti ascolto… quando hai finito tocca «Parla»" : "Ti ascolto: parla pure") : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per parlare") : "Osa parlare alla Regina…")} rows={3}
+            <textarea ref={inputRef} value={loading && lastUser ? lastUser.content : input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading || trascrivendo} placeholder={trascrivendo ? "Trascrivo le tue parole…" : isListening ? (parlando ? "Ti ascolto… quando hai finito tocca «Parla»" : "Ti ascolto: parla pure") : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per parlare") : "Osa parlare alla Regina…")} rows={3}
               style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
               onBlur={e => e.target.style.borderColor="#8B1A1A"}
