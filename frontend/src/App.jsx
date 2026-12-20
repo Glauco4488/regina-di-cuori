@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom"
 import { useState, useRef, useEffect } from "react";
 import { senzaRipetizioni } from "./voce";
 import { leggiUdienze, conservaUdienza, eliminaUdienza, dataUdienza, nomeFile } from "./archivio";
@@ -282,7 +283,23 @@ const Archivio = ({ chiudi }) => {
   );
 };
 
+
+// Il filmato di presentazione, a tutto schermo: verticale sui telefoni in piedi, orizzontale altrove
+function Presentazione({ chiudi }) {
+  const verticale = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(orientation: portrait)').matches
+  // fuori dalla cornice dell'app, che altrimenti la rimpicciolirebbe
+  return createPortal(
+    <div role="dialog" aria-label="Presentazione" onClick={chiudi} style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <video src={verticale ? '/presentazione-verticale.mp4' : '/presentazione-orizzontale.mp4'} autoPlay controls playsInline onEnded={chiudi} onClick={e => e.stopPropagation()}
+        style={{ maxWidth: '100vw', maxHeight: '100vh', width: verticale ? 'auto' : '100%', height: verticale ? '100%' : 'auto', background: '#000' }} />
+      <button onClick={chiudi} aria-label="Chiudi la presentazione" style={{ position: 'fixed', top: 12, right: 12, width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.5)', background: 'rgba(0,0,0,0.6)', color: 'white', fontSize: 20, cursor: 'pointer' }}>✕</button>
+    </div>,
+    document.body
+  )
+}
+
 export default function App() {
+  const [presentazione, setPresentazione] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -1170,6 +1187,8 @@ export default function App() {
                   Chiedi Udienza
                 </button>
                 <button onClick={() => setArchivio(true)} style={stileTasto}>📜 Udienze salvate</button>
+                <button onClick={() => setPresentazione(true)} style={stileTasto}>▶ Guarda la presentazione</button>
+                {presentazione && <Presentazione chiudi={() => setPresentazione(false)}/>}
                 <div style={{ color:"#3d1a1a", fontSize:"clamp(9px,1.8vw,11px)", fontStyle:"italic", textAlign:"center" }}>
                   Attenzione: potreste non avere la testa al termine dell'udienza.
                 </div>
