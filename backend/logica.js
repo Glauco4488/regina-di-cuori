@@ -146,19 +146,30 @@ function descriviContraddizione(c, f) {
 // Un argomento della Regina: le sue premesse (fatti e "se… allora") bastano a
 // ottenere la conclusione? Se sì, l'argomento è valido nella forma e il trucco
 // sta in una premessa decretata; se no, il trucco sta nel passaggio.
+// Si ammettono anche la contrapposizione (se P allora Q; non Q; dunque non P) e la
+// prova per assurdo, che copre il dilemma (se P allora Q; se non P allora Q; dunque Q).
 async function argomentoValido(arg, proposizioni) {
   const f = { proposizioni, affermazioni: [], implicazioni: [], incompatibili: [] }
   ;(arg.premesse || []).forEach((p, k) => {
-    if (p.tipo === 'se') f.implicazioni.push({ id: `s${k + 1}`, se: p.se, se_vera: p.se_vera, allora: p.allora, allora_vera: p.allora_vera })
+    if (p.tipo === 'se') {
+      f.implicazioni.push({ id: `s${k + 1}`, se: p.se, se_vera: p.se_vera, allora: p.allora, allora_vera: p.allora_vera })
+      f.implicazioni.push({ id: `t${k + 1}`, se: p.allora, se_vera: p.allora_vera === false, allora: p.se, allora_vera: p.se_vera === false })
+    }
     else f.affermazioni.push({ id: `f${k + 1}`, proposizione: p.proposizione, vera: p.vera })
   })
   const c = arg.conclusione || {}
   const ids = new Set((proposizioni || []).map(p => p.id))
   if (!ID.test(c.proposizione || '') || !ids.has(c.proposizione)) return null // non verificabile
   const l = letterale(c.proposizione, c.vera)
-  const programma = costruisciFatti(f) + '\n' + REGOLE
-  const { risposte } = await interroga(programma, `deriva(${l}, C, [${l}]).`, 1)
-  return risposte.length > 0
+  const discende = async () => {
+    const programma = costruisciFatti(f) + '\n' + REGOLE
+    const { risposte } = await interroga(programma, `deriva(${l}, C, [${l}]).`, 1)
+    return risposte.length > 0
+  }
+  if (await discende()) return true
+  // Per assurdo: si suppone il contrario della conclusione; se ne segue comunque la conclusione, è valido
+  f.affermazioni.push({ id: 'assurdo', proposizione: c.proposizione, vera: c.vera === false })
+  return discende()
 }
 
 module.exports = { trovaContraddizioni, descriviContraddizione, argomentoValido }
