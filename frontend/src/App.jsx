@@ -119,8 +119,6 @@ const avviaVideo = (el) => {
 };
 
 // ── Lo smascheramento: la schermata finale in tre parti ──
-const DOMANDA_PREMESSA = "Quale premessa lasceresti cadere, e che cosa metteresti al suo posto?";
-
 const Sezione = ({ titolo, children }) => (
   <div style={{ marginTop:22 }}>
     <div style={{ color:"#D4AF37", fontSize:"clamp(15px,3.6vw,18px)", letterSpacing:1, borderBottom:"1px solid #5a1a1a", paddingBottom:6, marginBottom:10 }}>{titolo}</div>
@@ -188,7 +186,6 @@ const Smascheramento = ({ dati }) => (
           <div style={{ color:"#8a6060", fontSize:12, margin:"2px 0" }}>e poi</div>
           <Ramo elementi={c.secondo} chi="Tu,"/>
           <div style={{ marginTop:6 }}>{c.spiegazione}</div>
-          {!c.indotta && <div style={{ marginTop:8, color:"#D4AF37", fontStyle:"italic" }}>{DOMANDA_PREMESSA}</div>}
         </Scheda>
       ))}
     </Sezione>
@@ -200,7 +197,7 @@ const smascheramentoInTesto = (d) => {
   const righe = ["", "LO SMASCHERAMENTO", "=".repeat(40), d.sintesi || "", "", "I TRUCCHI DELLA REGINA"];
   if (!d.argomenti.length) righe.push("Nessun vero argomento: soltanto decreti.");
   d.argomenti.forEach((a, i) => righe.push(`${i + 1}. [${a.valido ? "forma valida, premessa decretata" : "non segue: " + a.trucco}] (battuta ${a.battuta}) «${a.citazione}»${a.premessa_arbitraria ? `\n   Il decreto nascosto: ${a.premessa_arbitraria}` : ""}${a.premessa_falsa ? `\n   Il fatto alterato: ${a.premessa_falsa}` : ""}${a.tensione ? `\n   Contro sé stessa: ${a.tensione}` : ""}\n   ${a.spiegazione}`));
-  const contr = (lista, chi) => lista.forEach((c, i) => righe.push(`${i + 1}. ${c.titolo}${c.indotta ? " (indotta da una trappola)" : ""}\n   ${[...c.primo, ...c.secondo].filter(e => e.citazione).map(e => `${chi} ${e.battuta}: «${e.citazione}»`).join(" / ")}\n   ${c.spiegazione}${chi === "Tu, battuta" && !c.indotta ? `\n   ${DOMANDA_PREMESSA}` : ""}`));
+  const contr = (lista, chi) => lista.forEach((c, i) => righe.push(`${i + 1}. ${c.titolo}${c.indotta ? " (indotta da una trappola)" : ""}\n   ${[...c.primo, ...c.secondo].filter(e => e.citazione).map(e => `${chi} ${e.battuta}: «${e.citazione}»`).join(" / ")}\n   ${c.spiegazione}`));
   righe.push("", "LE CONTRADDIZIONI DELLA REGINA");
   if (!d.contraddizioni_regina.length) righe.push("Nessuna.");
   contr(d.contraddizioni_regina, "Regina, battuta");
