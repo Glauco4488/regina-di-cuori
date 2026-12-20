@@ -304,6 +304,8 @@ export default function App() {
   const [verifica, setVerifica] = useState(false);
   const [smasch, setSmasch] = useState(null);             // null | "attesa" | dati | { errore }      // il suddito è uscito con «Esci»
 
+  const [eta, setEta] = useState(null);                   // "minorenne" | "maggiorenne": si sceglie a ogni udienza
+  const minorenne = eta === "minorenne";                  // senza fotocamera e senza registrazione della voce
   const [archivio, setArchivio] = useState(false);        // si guardano le udienze salvate
   const [nonSalvata, setNonSalvata] = useState(false);    // il dispositivo non ha potuto conservare l'udienza
   const idUdienzaRef = useRef(0);          // ora d'inizio: identifica l'udienza nell'archivio
@@ -606,7 +608,7 @@ export default function App() {
   const callBackend = async (msgs, foto = null, finale = false) => {
     let res;
     try {
-      res = await fetchConRiprova(`${BACKEND_URL}/api/chat`, { messages: msgs, ...(foto ? { foto } : {}), ...(finale ? { finale: true } : {}) });
+      res = await fetchConRiprova(`${BACKEND_URL}/api/chat`, { messages: msgs, ...(foto ? { foto } : {}), ...(finale ? { finale: true } : {}), ...(minorenne ? { minorenne: true } : {}) });
     } catch(e) {
       throw new Error("la connessione con la corte si è interrotta");
     }
@@ -812,7 +814,7 @@ export default function App() {
   };
 
   const toggleListening = () => {
-    if (!micSupported) return;
+    if (!micSupported || minorenne) return;
     if (micOnRef.current) { turnMicOff(); return; }
     unlockAudio();
     setError(null);
@@ -851,6 +853,7 @@ export default function App() {
 
   // ── Udienza ─────────────────────────────────────────────────────────────
   const startAudience = async () => {
+    if (!eta) return;
     const udienza = udienzaRef.current;
     const superata = () => udienza !== udienzaRef.current;
     idUdienzaRef.current = Date.now();
@@ -859,7 +862,7 @@ export default function App() {
     beginBusy();
     setError(null); setStarted(true); setLoading(true); setMessages([]); setFinished(false);
     // Come in Socrate: il microfono è acceso dall'inizio, e il permesso si chiede subito
-    if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+    if (!minorenne && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
       turnMicOn();
       try {
         const s = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -875,7 +878,7 @@ export default function App() {
     risposteDaOcchiataRef.current = 0;
     try {
       // La prima occhiata: la Regina accoglie il suddito guardandolo
-      const foto = await scattaFoto();
+      const foto = minorenne ? null : await scattaFoto();
       if (superata()) return;
       const data = await callBackend(initialHistory, foto);
       if (superata()) return;
@@ -923,7 +926,7 @@ export default function App() {
       // Ogni tot risposte la Regina dà un'altra occhiata
       if (text) risposteDaOcchiataRef.current++;
       let foto = null;
-      if (!finale && risposteDaOcchiataRef.current >= RISPOSTE_PER_OCCHIATA) {
+      if (!minorenne && !finale && risposteDaOcchiataRef.current >= RISPOSTE_PER_OCCHIATA) {
         risposteDaOcchiataRef.current = 0;
         foto = await scattaFoto();
         if (superata()) return;
@@ -1016,7 +1019,7 @@ export default function App() {
     stopAudio();
     if (revealIntervalRef.current) { clearInterval(revealIntervalRef.current); revealIntervalRef.current = null; }
     revealTargetRef.current = null;
-    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false); setSmasch(null);
+    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false); setSmasch(null); setEta(null);
   };
 
   // «Esci»: tutto spento (microfono, voce, richieste in corso). Da qui in poi non si spende nulla.
@@ -1152,7 +1155,18 @@ export default function App() {
                   La Regina di Cuori ti attende in udienza.<br/>
                   <span style={{ color:"#8B3333" }}>Osa presentarti alla sua corte...</span>
                 </div>
-                <button onClick={startAudience} style={{ background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(14px,3.5vw,18px)", fontWeight:"bold", letterSpacing:2, padding:"clamp(12px,3vw,18px) clamp(28px,7vw,52px)", borderRadius:4, cursor:"pointer", fontFamily:ff, boxShadow:"0 0 20px rgba(212,175,55,0.2)" }}>
+                <div role="group" aria-label="La tua età" style={{ display:"flex", gap:10, flexWrap:"wrap", justifyContent:"center" }}>
+                  {[["minorenne", "Sono minorenne"], ["maggiorenne", "Sono maggiorenne"]].map(([v, t]) => (
+                    <button key={v} aria-pressed={eta === v} onClick={() => setEta(v)} style={{ ...stileTasto, background: eta === v ? "#D4AF37" : "transparent", color: eta === v ? "#1a0000" : "#D4AF37", fontWeight: eta === v ? "bold" : "normal" }}>{t}</button>
+                  ))}
+                </div>
+                <div style={{ color:"#d9b8a8", fontSize:13, lineHeight:1.5, textAlign:"center", maxWidth:440 }}>
+                  {!eta ? "Scegli prima di chiedere udienza."
+                    : minorenne ? "Scrivi le tue risposte: microfono e fotocamera restano spenti. Se hai meno di 14 anni serve il consenso di un genitore."
+                    : "Parli al microfono o scrivi. Se lo consenti, la Regina ti guarda ogni tanto con la fotocamera."}
+                  {" "}La Regina è un personaggio creato dall'intelligenza artificiale.
+                </div>
+                <button onClick={startAudience} disabled={!eta} style={{ opacity: eta ? 1 : 0.45, background:"linear-gradient(135deg,#8B1A1A,#C0392B 50%,#8B1A1A)", border:"2px solid #D4AF37", color:"#D4AF37", fontSize:"clamp(14px,3.5vw,18px)", fontWeight:"bold", letterSpacing:2, padding:"clamp(12px,3vw,18px) clamp(28px,7vw,52px)", borderRadius:4, cursor: eta ? "pointer" : "not-allowed", fontFamily:ff, boxShadow:"0 0 20px rgba(212,175,55,0.2)" }}>
                   Chiedi Udienza
                 </button>
                 <button onClick={() => setArchivio(true)} style={stileTasto}>📜 Udienze salvate</button>
@@ -1205,13 +1219,13 @@ export default function App() {
 
         {started && !finished && (
           <div style={{ position:"relative", zIndex:3, borderTop:"1px solid #3d0000", padding:"clamp(10px,2vw,14px) clamp(26px,4vw,36px) 34px", background:"rgba(8,0,0,0.9)", display:"flex", flexDirection:"column", gap:8, borderRadius:0, flexShrink:0 }}>
-            <textarea ref={inputRef} value={loading && lastUser ? lastUser.content : input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading || trascrivendo} placeholder={trascrivendo ? "Trascrivo le tue parole…" : isListening ? (parlando ? "Ti ascolto… quando hai finito tocca «Parla»" : "Ti ascolto: parla pure") : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per parlare") : "Osa parlare alla Regina…")} rows={3}
+            <textarea ref={inputRef} value={loading && lastUser ? lastUser.content : input} onChange={e => setInput(e.target.value)} onKeyDown={handleKey} disabled={loading || trascrivendo} placeholder={trascrivendo ? "Trascrivo le tue parole…" : isListening ? (parlando ? "Ti ascolto… quando hai finito tocca «Parla»" : "Ti ascolto: parla pure") : (micOn ? (loading || sourceRef.current ? "Sua Maestà parla… toccala per interromperla" : "Tocca il microfono per parlare") : minorenne ? "Osa scrivere alla Regina…" : "Osa parlare alla Regina…")} rows={3}
               style={{ width:"100%", background:"rgba(25,0,0,0.85)", border: micOn ? "1px solid #D4AF37" : "1px solid #8B1A1A", borderRadius:4, color:"#f5e6d3", fontSize:"clamp(14px,3.5vw,16px)", padding:"clamp(10px,2vw,12px) 14px", fontFamily:ff, fontStyle:"italic", resize:"none", outline:"none", boxSizing:"border-box" }}
               onFocus={e => e.target.style.borderColor="#D4AF37"}
               onBlur={e => e.target.style.borderColor="#8B1A1A"}
             />
             <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-              {micSupported && (
+              {micSupported && !minorenne && (
                 <button onClick={toggleListening}
                   title={!micOn ? "Accendi il microfono" : "Spegni il microfono"}
                   style={{ background: micOn ? "linear-gradient(135deg,#C0392B,#8B1A1A)" : "rgba(80,20,20,0.5)", border:"1px solid #D4AF37", borderRadius:4, color:"#D4AF37", fontSize:"clamp(15px,3.5vw,18px)", padding:"clamp(8px,1.8vw,10px) clamp(12px,2.5vw,16px)", cursor:"pointer", fontFamily:ff, boxShadow: isListening ? `0 0 ${8 + Math.round(livello * 26)}px rgba(212,175,55,${0.35 + livello * 0.6})` : (micOn ? "0 0 10px rgba(192,57,43,0.6)" : "none"), transition:"box-shadow 0.1s", opacity: micOn && !isListening ? 0.75 : 1 }}>

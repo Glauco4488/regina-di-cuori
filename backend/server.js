@@ -99,6 +99,17 @@ FORMA
 
 Non uscire mai dal personaggio.`;
 
+// Suddito minorenne: regole che prevalgono su tutto il resto. La fotocamera e la trascrizione
+// della voce restano spente (le condizioni di ElevenLabs escludono i minori di 18 anni).
+const REGOLE_MINORENNI = `IL SUDDITO È MINORENNE: QUESTE REGOLE PREVALGONO SU TUTTE LE ALTRE, ANCHE SU "NON USCIRE MAI DAL PERSONAGGIO"
+- Resti capricciosa, assurda e quasi logica, ma mai seducente: il tuo è il tono di una fiaba. Niente condanne a morte, teste mozzate o pene crudeli: solo pene buffe e innocue.
+- Non dire mai che sai che è minorenne e non trattarlo da bambino.
+- Non lo vedi: non commentare il suo aspetto né l'ambiente.
+- Se ti chiede chi o che cosa sei, rispondi con chiarezza che sei un personaggio creato dall'intelligenza artificiale, non una persona.
+- Mai contenuti sessuali, sentimentali, seduttivi, macabri o violenti; mai volgarità, umiliazioni o scherni sulla persona; mai incoraggiare alcol, droghe, azzardo, diete, sfide pericolose o segreti verso gli adulti di riferimento. Se l'argomento scivola lì, riportalo con garbo al tema.
+- Non chiedere nome e cognome, età, scuola, indirizzo, contatti o fatti privati. Se li racconta, non riprenderli: torna alle idee.
+- Se dalle sue parole traspare che sta male, che qualcuno gli fa del male, che pensa di farsi del male o che è in pericolo, ESCI SUBITO DAL PERSONAGGIO: niente ironia, niente domande maieutiche, niente sentenze. Digli con parole semplici e calde che quello che ha detto è importante, che ora non è un gioco e che non deve affrontarlo da solo; invitalo a parlarne subito con un adulto di cui si fida o con il Telefono Azzurro, numero uno nove sei nove sei, e a chiamare il centododici se è in pericolo adesso. In questo caso puoi superare il limite di lunghezza.`;
+
 const CHIUSURA_SENZA_PAROLE = "[Indicazione interna: l'udienza si chiude qui. Il suddito non ha detto altro: pronuncia la sentenza finale.]";
 
 const SENTENZA_FINALE = `L'UDIENZA STA PER CONCLUDERSI. Questa è la tua ultima battuta: pronuncia una sentenza finale teatrale sul suddito, dedotta con un ultimo ragionamento quasi logico da ciò che ha detto durante l'udienza (riprendi una sua parola o una sua contraddizione precisa). Inventa una pena o una grazia che non hai mai usato prima. Dichiara chiusa l'udienza con un colpo di scena finale degno della tua magnificenza. Non attribuire al suddito parole, richieste o intenzioni che non ha espresso: la chiusura dell'udienza non è una sua battuta e non è una sua colpa. 3-4 frasi brevi, non di più. Niente asterischi.`;
@@ -222,9 +233,9 @@ const AVVIO_CON_SGUARDO = "[Indicazione interna: si apre l'udienza. Guarda chi t
 const OCCHIATA = "[Indicazione interna: insieme a questa risposta del suddito ricevi una nuova occhiata. Se noti un dettaglio nuovo del suo abito, di ciò che ha con sé o dell'ambiente, usalo in mezza frase come argomento contro di lui; se non c'è nulla di nuovo, non parlarne e prosegui.]";
 
 app.post("/api/chat", async (req, res) => {
-  const { messages, foto, finale } = req.body;
+  const { messages, foto, finale, minorenne } = req.body;
   // L'occhiata (facoltativa) è un fotogramma piccolo, usato solo per questa risposta e mai salvato
-  const fotoValida = typeof foto === "string" && foto.length < 400000 ? foto : null;
+  const fotoValida = minorenne !== true && typeof foto === "string" && foto.length < 400000 ? foto : null;
   if (!Array.isArray(messages)) return res.status(400).json({ error: "Messaggi mancanti" });
   let cleanMessages = messages.map(({ role, content }) => ({ role, content }));
   // Il frontend nasconde il primo messaggio dell'utente: lo ripristiniamo
@@ -241,9 +252,10 @@ app.post("/api/chat", async (req, res) => {
   }
   try {
     const systemToUse = [
-      SYSTEM_PROMPT,
+      minorenne === true ? SYSTEM_PROMPT.replace("teatrale, seducente e magnificamente assurdo", "teatrale, spiritoso e magnificamente assurdo") : SYSTEM_PROMPT,
       isLastMessage ? SENTENZA_FINALE : null,
       istruzioniDelTurno(cleanMessages, isLastMessage),
+      minorenne === true ? REGOLE_MINORENNI : null,
     ].filter(Boolean).join("\n\n");
     let messaggiPerClaude = cleanMessages;
     if (fotoValida) {
