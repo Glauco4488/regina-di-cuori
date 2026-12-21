@@ -286,12 +286,41 @@ const Archivio = ({ chiudi }) => {
 
 // Il filmato di presentazione, a tutto schermo: verticale sui telefoni in piedi, orizzontale altrove
 function Presentazione({ chiudi }) {
+  // Il filmato si scarica tutto prima di partire: poi non si ferma più, anche con poca rete
+  const [src, setSrc] = useState(null)
+  const [pct, setPct] = useState(0)
+  const [errore, setErrore] = useState(false)
+  const verticaleIniziale = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(orientation: portrait)').matches
+  useEffect(() => {
+    const ctrl = new AbortController()
+    let url = null
+    ;(async () => {
+      try {
+        const res = await fetch(verticaleIniziale ? '/presentazione-verticale.mp4' : '/presentazione-orizzontale.mp4', { signal: ctrl.signal })
+        if (!res.ok) throw new Error()
+        const tot = Number(res.headers.get('content-length')) || 0
+        const lettore = res.body.getReader()
+        const pezzi = []
+        let letti = 0
+        for (;;) {
+          const { done, value } = await lettore.read()
+          if (done) break
+          pezzi.push(value); letti += value.length
+          if (tot) setPct(Math.min(99, Math.round(letti * 100 / tot)))
+        }
+        url = URL.createObjectURL(new Blob(pezzi, { type: 'video/mp4' }))
+        setSrc(url)
+      } catch (e) { if (!ctrl.signal.aborted) setErrore(true) }
+    })()
+    return () => { ctrl.abort(); if (url) URL.revokeObjectURL(url) }
+  }, [])
   const verticale = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(orientation: portrait)').matches
   // fuori dalla cornice dell'app, che altrimenti la rimpicciolirebbe
   return createPortal(
     <div role="dialog" aria-label="Presentazione" onClick={chiudi} style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <video src={verticale ? '/presentazione-verticale.mp4' : '/presentazione-orizzontale.mp4'} autoPlay controls playsInline onEnded={chiudi} onClick={e => e.stopPropagation()}
-        style={{ maxWidth: '100vw', maxHeight: '100vh', width: verticale ? 'auto' : '100%', height: verticale ? '100%' : 'auto', background: '#000' }} />
+      {!src && <div style={{ color: '#D4AF37', fontStyle: 'italic', textAlign: 'center' }}>{errore ? 'Il filmato non si carica: tocca ✕ e riprova.' : `Caricamento del filmato… ${pct}%`}</div>}
+      {src && <video src={src} autoPlay controls playsInline onEnded={chiudi} onClick={e => e.stopPropagation()}
+        style={{ maxWidth: '100vw', maxHeight: '100vh', width: verticale ? 'auto' : '100%', height: verticale ? '100%' : 'auto', background: '#000' }} />}
       <button onClick={chiudi} aria-label="Chiudi la presentazione" style={{ position: 'fixed', top: 12, right: 12, width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.5)', background: 'rgba(0,0,0,0.6)', color: 'white', fontSize: 20, cursor: 'pointer' }}>✕</button>
     </div>,
     document.body
