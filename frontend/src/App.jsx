@@ -489,7 +489,11 @@ export default function App() {
   useEffect(() => { if (finished) bottomRef.current?.scrollIntoView({ behavior:"smooth" }); }, [finished]);
   // Lo smascheramento si legge dall'inizio: quando arriva, la schermata torna in cima
   useEffect(() => {
-    if (smasch && smasch !== "attesa" && scorrimentoRef.current) { inFondoRef.current = false; scorrimentoRef.current.scrollTop = 0; }
+    const el = scorrimentoRef.current;
+    if (!el) return;
+    // in attesa si va in fondo, dove lo Stregatto è al lavoro; a risultato pronto si torna in cima
+    if (smasch === "attesa") { inFondoRef.current = true; requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; }); }
+    else if (smasch) { inFondoRef.current = false; el.scrollTop = 0; }
   }, [smasch]);
 
   useEffect(() => {
@@ -1292,6 +1296,8 @@ export default function App() {
   const lastQueen = [...visible].reverse().find(m => m.role === "assistant");
   const lastUser = [...visible].reverse().find(m => m.role === "user");
 
+  // durante l'attesa e a risultato pronto la schermata è dello smascheramento, non del dialogo
+  const smasch_occupa = smasch === "attesa" || !!(smasch && smasch.argomenti);
   return (<>
     {presentazione && <Presentazione chiudi={() => setPresentazione(false)}/>}
     {/* mentre il filmato è aperto la corte dietro si spegne: immagine animata, fiamme e semi non tolgono forze al filmato */}
@@ -1425,7 +1431,7 @@ export default function App() {
 
             {/* L'udienza per intero, da scorrere: tutte le battute della Regina e del suddito.
                 La battuta in corso compare man mano che la Regina la pronuncia. */}
-            {started && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
+            {started && !smasch_occupa && (
               <div style={{ display:"flex", flexDirection:"column", gap:14, padding:"6px 14px 24px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box", textAlign:"left" }}>
                 {visible.map((m, i) => {
                   const regina = m.role === "assistant";
