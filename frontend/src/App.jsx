@@ -1254,8 +1254,10 @@ export default function App() {
   const lastQueen = [...visible].reverse().find(m => m.role === "assistant");
   const lastUser = [...visible].reverse().find(m => m.role === "user");
 
-  return (
-    <div style={{ height:"100vh", width:"100%", background:"radial-gradient(ellipse at center, #2a0000 0%, #0d0000 70%)", display:"flex", alignItems:"center", justifyContent:"center", padding:"clamp(10px,2vw,24px)", boxSizing:"border-box", fontFamily:ff }}>
+  return (<>
+    {presentazione && <Presentazione chiudi={() => setPresentazione(false)}/>}
+    {/* mentre il filmato è aperto la corte dietro si spegne: immagine animata, fiamme e semi non tolgono forze al filmato */}
+    <div style={{ height:"100vh", width:"100%", background:"radial-gradient(ellipse at center, #2a0000 0%, #0d0000 70%)", display: presentazione ? "none" : "flex", alignItems:"center", justifyContent:"center", padding:"clamp(10px,2vw,24px)", boxSizing:"border-box", fontFamily:ff }}>
 
       <style>{`
         @keyframes fiamma {
@@ -1375,7 +1377,6 @@ export default function App() {
                 </button>
                 <button onClick={() => setArchivio(true)} style={stileTasto}>📜 Udienze salvate</button>
                 <button onClick={() => setPresentazione(true)} style={stileTasto}>▶ Guarda la presentazione</button>
-                {presentazione && <Presentazione chiudi={() => setPresentazione(false)}/>}
                 <div style={{ color:"#3d1a1a", fontSize:"clamp(9px,1.8vw,11px)", fontStyle:"italic", textAlign:"center" }}>
                   Attenzione: potreste non avere la testa al termine dell'udienza.
                 </div>
@@ -1465,5 +1466,5 @@ export default function App() {
         )}
       </div>
     </div>
-  );
+  </>);
 }
