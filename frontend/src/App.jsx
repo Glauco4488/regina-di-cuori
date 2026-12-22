@@ -145,6 +145,40 @@ const Ramo = ({ elementi, chi }) => elementi.map((e, k) => e.citazione
   ? <Citazione key={k} chi={chi} battuta={`battuta ${e.battuta}`} testo={e.citazione}/>
   : <div key={k} style={{ color:"#8a6060", fontSize:13, margin:"4px 0" }}>{e.testo}</div>);
 
+// L'attesa dello smascheramento: lo Stregatto compare, sfila la maschera dorata alla Regina e svanisce, in ciclo.
+// Solo immagini leggere e movimenti CSS: niente servizi esterni, niente costi.
+const Smascheratura = () => (
+  <div aria-hidden="true" style={{ position:"relative", width:"min(280px, 66vw)", aspectRatio:"645 / 750", margin:"6px auto 14px" }}>
+    <style>{`
+      @keyframes sm-gatto { 0%,12% { opacity:0; transform:translate(0,0) scale(.85) } 26% { opacity:1; transform:translate(0,0) scale(1) }
+        38% { opacity:1; transform:translate(-30%,22%) rotate(-8deg) } 50% { opacity:1; transform:translate(-34%,24%) rotate(-12deg) }
+        62% { opacity:1; transform:translate(0,0) rotate(0) } 84% { opacity:1; transform:translate(0,0) scale(1) } 96%,100% { opacity:0; transform:translate(0,0) scale(1.05) } }
+      @keyframes sm-maschera { 0%,44% { opacity:1; transform:translate(-50%,-50%) rotate(0) } 50% { opacity:1; transform:translate(-50%,-50%) translate(8%,-30%) rotate(6deg) }
+        62% { opacity:1; transform:translate(-50%,-50%) translate(150%,-260%) rotate(40deg) scale(.8) } 66%,90% { opacity:0; transform:translate(-50%,-50%) translate(170%,-300%) rotate(48deg) scale(.7) }
+        96%,100% { opacity:1; transform:translate(-50%,-50%) rotate(0) } }
+      @keyframes sm-regina { 0%,52% { transform:rotate(0) } 56% { transform:rotate(-1.6deg) } 60% { transform:rotate(1.6deg) } 64% { transform:rotate(-1deg) } 68%,100% { transform:rotate(0) } }
+      @keyframes sm-lampo { 0%,46% { opacity:0 } 50% { opacity:.85 } 58%,100% { opacity:0 } }
+      .sm-ciclo { animation-duration:6.5s; animation-iteration-count:infinite; animation-timing-function:ease-in-out }
+    `}</style>
+    <div className="sm-ciclo" style={{ position:"absolute", inset:0, animationName:"sm-regina", transformOrigin:"50% 90%" }}>
+      <img src="/smasch-regina.webp" alt="" style={{ width:"100%", height:"100%", display:"block", borderRadius:12, border:"2px solid #D4AF37", boxShadow:"0 0 26px rgba(212,175,55,0.35)" }}/>
+      {/* bagliore sul volto quando cade la maschera */}
+      <div className="sm-ciclo" style={{ position:"absolute", left:"51%", top:"43%", width:"40%", height:"22%", transform:"translate(-50%,-50%)", borderRadius:"50%", background:"radial-gradient(closest-side, rgba(255,240,190,0.95), rgba(255,220,140,0))", animationName:"sm-lampo" }}/>
+      <svg className="sm-ciclo" viewBox="0 0 200 84" style={{ position:"absolute", left:"51.2%", top:"43%", width:"30%", animationName:"sm-maschera", filter:"drop-shadow(0 2px 3px rgba(0,0,0,0.6))" }}>
+        <defs><linearGradient id="sm-oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7e08a"/><stop offset=".5" stopColor="#c9962e"/><stop offset="1" stopColor="#8a5f16"/></linearGradient></defs>
+        <path fillRule="evenodd" fill="url(#sm-oro)" stroke="#5a3a08" strokeWidth="2.5"
+          d="M100 30 C120 6 168 2 196 20 C190 54 160 80 128 72 C114 68 106 58 100 52 C94 58 86 68 72 72 C40 80 10 54 4 20 C32 2 80 6 100 30 Z
+             M48 32 C60 24 80 28 86 40 C78 52 58 54 46 44 C42 40 44 35 48 32 Z
+             M152 32 C140 24 120 28 114 40 C122 52 142 54 154 44 C158 40 156 35 152 32 Z"/>
+        <path d="M20 24 C40 16 60 14 76 20 M180 24 C160 16 140 14 124 20" fill="none" stroke="#fff3c2" strokeWidth="2" opacity=".7"/>
+        <circle cx="100" cy="40" r="5" fill="#8b0000" stroke="#5a3a08" strokeWidth="1.5"/>
+      </svg>
+    </div>
+    <img className="sm-ciclo" src="/smasch-gatto.webp" alt="" style={{ position:"absolute", width:"72%", right:"-30%", top:"-12%", animationName:"sm-gatto",
+      WebkitMaskImage:"radial-gradient(ellipse 48% 50% at 46% 56%, #000 62%, transparent 100%)", maskImage:"radial-gradient(ellipse 48% 50% at 46% 56%, #000 62%, transparent 100%)" }}/>
+  </div>
+);
+
 const Smascheramento = ({ dati }) => (
   <div style={{ textAlign:"left", color:"#f0dccb", fontSize:"clamp(14px,3.4vw,16px)", lineHeight:1.65, padding:"4px 14px 64px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box" }}>
     <div className="fire-title" style={{ fontSize:"clamp(18px,4.2vw,28px)", marginBottom:8 }}>Lo smascheramento</div>
@@ -1410,6 +1444,7 @@ export default function App() {
 
             {finished && smasch === "attesa" && (
               <div style={{ textAlign:"center", padding:"16px", color:"#D4AF37", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)" }}>
+                <Smascheratura/>
                 Lo Stregatto sta smascherando la Regina{dots}<br/>
                 <span style={{ color:"#8a6060", fontSize:12 }}>ci vuole circa mezzo minuto</span>
               </div>
