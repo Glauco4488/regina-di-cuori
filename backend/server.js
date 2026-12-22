@@ -318,6 +318,8 @@ app.post("/api/chat-flusso", async (req, res) => {
   let chiuso = false;
   req.on("close", () => { chiuso = true; });
   try {
+    const t0 = Date.now();
+    let primaFrase = 0;
     const flusso = client.messages.stream(battuta.richiesta);
     flusso.on("text", (t) => {
       grezzo += t;
@@ -325,11 +327,16 @@ app.post("/api/chat-flusso", async (req, res) => {
       FINE_FRASE.lastIndex = consegnato;
       let m, ultima = -1;
       while ((m = FINE_FRASE.exec(grezzo))) ultima = m.index + m[0].length;
-      if (ultima > consegnato && (grezzo.slice(consegnato, ultima).split("*").length - 1) % 2 === 0) consegna(ultima);
+      if (ultima > consegnato && (grezzo.slice(consegnato, ultima).split("*").length - 1) % 2 === 0) {
+        if (!primaFrase) primaFrase = Date.now() - t0;
+        consegna(ultima);
+      }
     });
     await flusso.finalMessage();
     if (consegnato < grezzo.length) consegna(grezzo.length);
     manda({ fine: true, isFinale: battuta.isFinale });
+    const conFoto = Array.isArray(battuta.richiesta.messages.at(-1)?.content);
+    console.log(`Battuta della Regina: prima frase dopo ${primaFrase || Date.now() - t0} ms, tutta dopo ${Date.now() - t0} ms, ${grezzo.length} caratteri${conFoto ? ", con occhiata" : ""}`);
   } catch (error) {
     console.error("Errore API Anthropic (flusso):", error.message);
     if (!chiuso) manda({ errore: "Errore del server" });
@@ -381,6 +388,7 @@ app.post("/api/voce", async (req, res) => {
   const { text } = req.body || {};
   if (!text || typeof text !== "string") return res.status(400).json({ error: "Testo mancante" });
   try {
+    const t0 = Date.now();
     const r = await fetch(
       `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}/with-timestamps`,
       {
@@ -401,6 +409,7 @@ app.post("/api/voce", async (req, res) => {
       return res.status(502).json({ error: `Voce non disponibile (${r.status})` });
     }
     const dati = await r.json();
+    console.log(`Voce: ${text.length} caratteri in ${Date.now() - t0} ms`);
     const allineamento = dati.alignment || {};
     res.json({ audio: dati.audio_base64, fine: allineamento.character_end_times_seconds || [] });
   } catch (error) {
@@ -450,6 +459,7 @@ app.post("/api/trascrivi", express.raw({ type: () => true, limit: "15mb" }), asy
   const tipo = String(req.headers["content-type"] || "audio/webm").split(";")[0];
   const estensione = tipo.includes("mp4") ? "m4a" : tipo.includes("ogg") ? "ogg" : "webm";
   try {
+    const t0 = Date.now();
     for (const modello of MODELLI_TRASCRIZIONE) {
       const modulo = new FormData();
       modulo.append("model_id", modello);
@@ -464,7 +474,7 @@ app.post("/api/trascrivi", express.raw({ type: () => true, limit: "15mb" }), asy
       if (r.ok) {
         const dati = await r.json();
         const testo = String(dati.text || "").replace(/\s+/g, " ").trim();
-        console.log(`Trascrizione (${modello}): ${Math.round(audio.length / 1024)} KB, ${testo.length} caratteri`);
+        console.log(`Trascrizione (${modello}): ${Math.round(audio.length / 1024)} KB, ${testo.length} caratteri, ${Date.now() - t0} ms`);
         return res.json({ testo });
       }
       const dettaglio = await r.text().catch(() => "");

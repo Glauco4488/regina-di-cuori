@@ -839,7 +839,8 @@ export default function App() {
     }
 
     const tipo = formatoAudio();
-    const rec = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
+    // 32 kbit/s bastano per la voce e rendono l'invio dal telefono molto più rapido
+    const rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000, ...(tipo ? { mimeType: tipo } : {}) });
     const pezzi = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) pezzi.push(e.data); };
     recorderRef.current = rec;
