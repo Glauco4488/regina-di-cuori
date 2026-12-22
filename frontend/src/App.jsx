@@ -224,22 +224,6 @@ const ff = "Georgia, 'Palatino Linotype', Palatino, serif";
 const stileTasto = { background:"transparent", border:"1px solid #D4AF37", borderRadius:4, color:"#D4AF37", fontSize:14, padding:"9px 14px", cursor:"pointer", fontFamily:ff };
 
 // ── Le udienze salvate: elenco e rilettura ──
-// Il testo completo dell'udienza in corso: tutte le battute, della Regina e del suddito, da rileggere
-const Trascrizione = ({ messaggi, chiudi }) => (
-  <div style={{ textAlign:"left", color:"#f0dccb", fontSize:"clamp(14px,3.4vw,16px)", lineHeight:1.65, padding:"4px 14px 64px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box" }}>
-    <button onClick={chiudi} style={stileTasto}>← Torna all'udienza</button>
-    <div style={{ color:"#D4AF37", fontSize:"clamp(17px,4vw,21px)", margin:"16px 0 12px" }}>Il testo dell'udienza</div>
-    {!messaggi.length && <p style={{ color:"#b08080", fontStyle:"italic" }}>Nessuna battuta, per ora.</p>}
-    {messaggi.map((m, i) => (
-      <div key={i} style={{ marginBottom:14 }}>
-        <div style={{ fontSize:12, letterSpacing:1, color: m.role === "assistant" ? "#D4AF37" : "#b08080" }}>{m.role === "assistant" ? "Regina di Cuori" : "Tu"}</div>
-        <div style={{ whiteSpace:"pre-wrap" }}>{typeof m.content === "string" ? m.content : ""}</div>
-      </div>
-    ))}
-    <button onClick={chiudi} style={stileTasto}>← Torna all'udienza</button>
-  </div>
-);
-
 const Archivio = ({ chiudi }) => {
   const [lista, setLista] = useState(leggiUdienze);
   const [aperta, setAperta] = useState(null);
@@ -368,10 +352,13 @@ export default function App() {
 
   const [eta, setEta] = useState(null);                   // "minorenne" | "maggiorenne": si sceglie a ogni udienza
   const minorenne = eta === "minorenne";                  // senza fotocamera e senza registrazione della voce
-  const [rileggi, setRileggi] = useState(false);         // il suddito rilegge il testo dell'udienza
   const scorrimentoRef = useRef(null);
-  // il testo si apre dall'inizio, e chiudendolo si torna in cima al sottotitolo
-  useEffect(() => { if (scorrimentoRef.current) scorrimentoRef.current.scrollTop = 0; }, [rileggi]);
+  const inFondoRef = useRef(true);   // il suddito è in fondo al dialogo (non sta rileggendo più in alto)
+  // Mentre la Regina parla il dialogo segue l'ultima riga, ma solo se il suddito non sta rileggendo più in alto
+  useEffect(() => {
+    const el = scorrimentoRef.current;
+    if (el && inFondoRef.current) el.scrollTop = el.scrollHeight;
+  }, [messages, loading]);
   const [archivio, setArchivio] = useState(false);        // si guardano le udienze salvate
   const [nonSalvata, setNonSalvata] = useState(false);    // il dispositivo non ha potuto conservare l'udienza
   const idUdienzaRef = useRef(0);          // ora d'inizio: identifica l'udienza nell'archivio
@@ -607,7 +594,7 @@ export default function App() {
       const { index, text } = revealTargetRef.current;
       setMessages(prev => {
         const copy = [...prev];
-        if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(text, text.length) };
+        if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(text, text.length), mostrati: text.length };
         return copy;
       });
       revealTargetRef.current = null;
@@ -641,7 +628,7 @@ export default function App() {
         ultimo = chars;
         setMessages(prev => {
           const copy = [...prev];
-          if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(fullText, chars) };
+          if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(fullText, chars), mostrati: chars };
           return copy;
         });
       }
@@ -1058,7 +1045,7 @@ export default function App() {
         if (primo) {
           setMessages([
             { role:"user", content:"Presentati e inizia l'udienza.", hidden:true },
-            { role:"assistant", content:testo, displayContent:"" },
+            { role:"assistant", content:testo, displayContent:"", mostrati:0 },
           ]);
           setLoading(false);
         } else {
@@ -1121,7 +1108,7 @@ export default function App() {
         detto += frase + dopo;
         const testo = detto.trim();
         if (primo) {
-          setMessages([...newMessages, { role:"assistant", content:testo, displayContent:"" }]);
+          setMessages([...newMessages, { role:"assistant", content:testo, displayContent:"", mostrati:0 }]);
           setLoading(false);
         } else {
           setMessages(prev => prev.map((m, k) => k === assistantIndex ? { ...m, content: testo } : m));
@@ -1211,7 +1198,7 @@ export default function App() {
     stopAudio();
     if (revealIntervalRef.current) { clearInterval(revealIntervalRef.current); revealIntervalRef.current = null; }
     revealTargetRef.current = null;
-    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false); setSmasch(null); setRileggi(false); setEta(null);
+    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false); setSmasch(null); setEta(null);
   };
 
   // «Esci»: tutto spento (microfono, voce, richieste in corso). Da qui in poi non si spende nulla.
@@ -1307,7 +1294,6 @@ export default function App() {
             </span>
             {started && (
               <div style={{ display:"flex", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:6 }}>
-                <button onClick={() => setRileggi(r => !r)} title="Rileggi tutto il testo dell'udienza" style={{ background: rileggi ? "#D4AF37" : "transparent", border:"1px solid #D4AF37", borderRadius:3, color: rileggi ? "#1a0000" : "#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>📜 Testo</button>
                 <button onClick={saveDialog} title="Scarica tutta l'udienza in un file" style={{ background:"transparent", border:"1px solid #5a3a1a", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>💾 Salva</button>
                 <button onClick={resetDialog} title="Nuova udienza" style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#b05050", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>↺ Nuova</button>
                 {!finished && (
@@ -1318,7 +1304,7 @@ export default function App() {
             )}
           </div>
 
-          <div ref={scorrimentoRef} style={{ flex:1, overflowY: started && !finished && !rileggi ? "hidden" : "auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:24 }}>
+          <div ref={scorrimentoRef} onScroll={e => { const el = e.currentTarget; inFondoRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }} style={{ flex:1, overflowY: "auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:24 }}>
 
             {!accesso && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:14, padding:"clamp(4px,1vw,12px) 0" }}>
@@ -1371,25 +1357,24 @@ export default function App() {
               </div>
             )}
 
-            {started && rileggi && <Trascrizione messaggi={visible} chiudi={() => setRileggi(false)}/>}
+            {started && smasch && smasch !== "attesa" && smasch.argomenti && <Smascheramento dati={smasch}/>}
 
-            {started && !rileggi && smasch && smasch !== "attesa" && smasch.argomenti && <Smascheramento dati={smasch}/>}
-
-            {started && !rileggi && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
-              <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", gap:10, padding:"6px 0 48px", textAlign:"center" }}>
-                {/* Le parole del suddito, come sono state trascritte: restano fino alla battuta successiva */}
-                {lastUser && (
-                  <div style={{ maxWidth:"85%", flexShrink:0, color:"#d9b8a8", fontStyle:"italic", fontSize:"clamp(13px,3vw,15px)", lineHeight:1.5, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden" }}>
-                    <span style={{ fontStyle:"normal", color:"#D4AF37" }}>Hai detto:</span> «{lastUser.content}»
-                  </div>
-                )}
-                {loading ? (
-                  <div style={{ color:"#D4AF37", fontSize:28, letterSpacing:6 }}>{dots}</div>
-                ) : lastQueen && (
-                  <div style={{ maxWidth:"80%", padding:"0 8px", color:"#f5e6d3", fontSize:"clamp(17px,3.8vw,24px)", lineHeight:1.5, maxHeight:"6.1em", overflow:"hidden", textShadow:"0 0 12px rgba(192,57,43,0.45), 0 2px 4px rgba(0,0,0,0.8)" }}>
-                    {lastQueen.displayContent ?? lastQueen.content}
-                  </div>
-                )}
+            {/* L'udienza per intero, da scorrere: tutte le battute della Regina e del suddito.
+                La battuta in corso compare man mano che la Regina la pronuncia. */}
+            {started && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
+              <div style={{ display:"flex", flexDirection:"column", gap:14, padding:"6px 14px 24px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box", textAlign:"left" }}>
+                {visible.map((m, i) => {
+                  const regina = m.role === "assistant";
+                  const testo = regina && typeof m.mostrati === "number" ? m.content.slice(0, m.mostrati) : (typeof m.content === "string" ? m.content : "");
+                  if (regina && !testo) return null;
+                  return (
+                    <div key={i} style={{ alignSelf: regina ? "flex-start" : "flex-end", maxWidth:"92%" }}>
+                      <div style={{ fontSize:12, letterSpacing:1, color: regina ? "#D4AF37" : "#b08080", textAlign: regina ? "left" : "right" }}>{regina ? "Regina di Cuori" : "Tu"}</div>
+                      <div style={{ whiteSpace:"pre-wrap", color: regina ? "#f5e6d3" : "#d9b8a8", fontStyle: regina ? "normal" : "italic", fontSize: regina ? "clamp(16px,3.6vw,19px)" : "clamp(14px,3.2vw,16px)", lineHeight:1.55, textAlign: regina ? "left" : "right" }}>{testo}</div>
+                    </div>
+                  );
+                })}
+                {loading && <div style={{ color:"#D4AF37", fontSize:28, letterSpacing:6, textAlign:"center" }}>{dots}</div>}
               </div>
             )}
 
