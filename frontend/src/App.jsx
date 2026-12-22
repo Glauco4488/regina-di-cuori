@@ -453,6 +453,10 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (finished) bottomRef.current?.scrollIntoView({ behavior:"smooth" }); }, [finished]);
+  // Lo smascheramento si legge dall'inizio: quando arriva, la schermata torna in cima
+  useEffect(() => {
+    if (smasch && smasch !== "attesa" && scorrimentoRef.current) { inFondoRef.current = false; scorrimentoRef.current.scrollTop = 0; }
+  }, [smasch]);
 
   useEffect(() => {
     if (!loading && smasch !== "attesa") return;
