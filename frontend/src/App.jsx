@@ -224,6 +224,22 @@ const ff = "Georgia, 'Palatino Linotype', Palatino, serif";
 const stileTasto = { background:"transparent", border:"1px solid #D4AF37", borderRadius:4, color:"#D4AF37", fontSize:14, padding:"9px 14px", cursor:"pointer", fontFamily:ff };
 
 // ── Le udienze salvate: elenco e rilettura ──
+// Il testo completo dell'udienza in corso: tutte le battute, della Regina e del suddito, da rileggere
+const Trascrizione = ({ messaggi, chiudi }) => (
+  <div style={{ textAlign:"left", color:"#f0dccb", fontSize:"clamp(14px,3.4vw,16px)", lineHeight:1.65, padding:"4px 14px 64px", maxWidth:680, margin:"0 auto", width:"100%", boxSizing:"border-box" }}>
+    <button onClick={chiudi} style={stileTasto}>← Torna all'udienza</button>
+    <div style={{ color:"#D4AF37", fontSize:"clamp(17px,4vw,21px)", margin:"16px 0 12px" }}>Il testo dell'udienza</div>
+    {!messaggi.length && <p style={{ color:"#b08080", fontStyle:"italic" }}>Nessuna battuta, per ora.</p>}
+    {messaggi.map((m, i) => (
+      <div key={i} style={{ marginBottom:14 }}>
+        <div style={{ fontSize:12, letterSpacing:1, color: m.role === "assistant" ? "#D4AF37" : "#b08080" }}>{m.role === "assistant" ? "Regina di Cuori" : "Tu"}</div>
+        <div style={{ whiteSpace:"pre-wrap" }}>{typeof m.content === "string" ? m.content : ""}</div>
+      </div>
+    ))}
+    <button onClick={chiudi} style={stileTasto}>← Torna all'udienza</button>
+  </div>
+);
+
 const Archivio = ({ chiudi }) => {
   const [lista, setLista] = useState(leggiUdienze);
   const [aperta, setAperta] = useState(null);
@@ -352,6 +368,7 @@ export default function App() {
 
   const [eta, setEta] = useState(null);                   // "minorenne" | "maggiorenne": si sceglie a ogni udienza
   const minorenne = eta === "minorenne";                  // senza fotocamera e senza registrazione della voce
+  const [rileggi, setRileggi] = useState(false);         // il suddito rilegge il testo dell'udienza
   const [archivio, setArchivio] = useState(false);        // si guardano le udienze salvate
   const [nonSalvata, setNonSalvata] = useState(false);    // il dispositivo non ha potuto conservare l'udienza
   const idUdienzaRef = useRef(0);          // ora d'inizio: identifica l'udienza nell'archivio
@@ -1189,7 +1206,7 @@ export default function App() {
     stopAudio();
     if (revealIntervalRef.current) { clearInterval(revealIntervalRef.current); revealIntervalRef.current = null; }
     revealTargetRef.current = null;
-    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false); setSmasch(null); setEta(null);
+    setMessages([]); setStarted(false); setError(null); setInput(""); setFinished(false); setLoading(false); setSmasch(null); setRileggi(false); setEta(null);
   };
 
   // «Esci»: tutto spento (microfono, voce, richieste in corso). Da qui in poi non si spende nulla.
@@ -1285,6 +1302,7 @@ export default function App() {
             </span>
             {started && (
               <div style={{ display:"flex", justifyContent:"center", flexWrap:"wrap", gap:8, marginTop:6 }}>
+                <button onClick={() => setRileggi(r => !r)} title="Rileggi tutto il testo dell'udienza" style={{ background: rileggi ? "#D4AF37" : "transparent", border:"1px solid #D4AF37", borderRadius:3, color: rileggi ? "#1a0000" : "#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>📜 Testo</button>
                 <button onClick={saveDialog} title="Scarica tutta l'udienza in un file" style={{ background:"transparent", border:"1px solid #5a3a1a", borderRadius:3, color:"#D4AF37", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>💾 Salva</button>
                 <button onClick={resetDialog} title="Nuova udienza" style={{ background:"transparent", border:"1px solid #8B1A1A", borderRadius:3, color:"#b05050", fontSize:12, padding:"4px 10px", cursor:"pointer", fontFamily:ff }}>↺ Nuova</button>
                 {!finished && (
@@ -1348,9 +1366,11 @@ export default function App() {
               </div>
             )}
 
-            {started && smasch && smasch !== "attesa" && smasch.argomenti && <Smascheramento dati={smasch}/>}
+            {started && rileggi && <Trascrizione messaggi={visible} chiudi={() => setRileggi(false)}/>}
 
-            {started && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
+            {started && !rileggi && smasch && smasch !== "attesa" && smasch.argomenti && <Smascheramento dati={smasch}/>}
+
+            {started && !rileggi && !(smasch && smasch !== "attesa" && smasch.argomenti) && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-start", gap:10, padding:"6px 0 48px", textAlign:"center" }}>
                 {/* Le parole del suddito, come sono state trascritte: restano fino alla battuta successiva */}
                 {lastUser && (
