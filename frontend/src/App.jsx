@@ -369,6 +369,9 @@ export default function App() {
   const [eta, setEta] = useState(null);                   // "minorenne" | "maggiorenne": si sceglie a ogni udienza
   const minorenne = eta === "minorenne";                  // senza fotocamera e senza registrazione della voce
   const [rileggi, setRileggi] = useState(false);         // il suddito rilegge il testo dell'udienza
+  const scorrimentoRef = useRef(null);
+  // il testo si apre dall'inizio, e chiudendolo si torna in cima al sottotitolo
+  useEffect(() => { if (scorrimentoRef.current) scorrimentoRef.current.scrollTop = 0; }, [rileggi]);
   const [archivio, setArchivio] = useState(false);        // si guardano le udienze salvate
   const [nonSalvata, setNonSalvata] = useState(false);    // il dispositivo non ha potuto conservare l'udienza
   const idUdienzaRef = useRef(0);          // ora d'inizio: identifica l'udienza nell'archivio
@@ -920,7 +923,8 @@ export default function App() {
       trascrivendoRef.current = false; setTrascrivendo(false);
       if (udienza !== udienzaRef.current) return;
       const frase = [scritto, testo].filter(Boolean).join(" ");
-      if (!frase && !finale) { startRecognition(); return; }
+      // la trascrizione è tornata vuota: lo si dice, invece di tacere come se nulla fosse
+      if (!frase && !finale) { setError("Non ho sentito le tue parole: ripeti, per favore."); startRecognition(); return; }
       sendRef.current?.(frase, finale);
     };
     try { rec.stop(); } catch(e) { rec.onstop(); }
@@ -1314,7 +1318,7 @@ export default function App() {
             )}
           </div>
 
-          <div style={{ flex:1, overflowY: started && !finished ? "hidden" : "auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:24 }}>
+          <div ref={scorrimentoRef} style={{ flex:1, overflowY: started && !finished && !rileggi ? "hidden" : "auto", display:"flex", flexDirection:"column", gap:14, WebkitOverflowScrolling:"touch", paddingBottom:24 }}>
 
             {!accesso && (
               <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:14, padding:"clamp(4px,1vw,12px) 0" }}>
