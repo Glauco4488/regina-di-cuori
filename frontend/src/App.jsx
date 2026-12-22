@@ -286,18 +286,24 @@ const Archivio = ({ chiudi }) => {
 
 // Il filmato di presentazione, a tutto schermo: verticale sui telefoni in piedi, orizzontale altrove
 function Presentazione({ chiudi }) {
-  // Il filmato si scarica tutto prima di partire: poi non si ferma più, anche con poca rete
+  // Il filmato si scarica tutto prima di partire: poi non si ferma più, anche con poca rete.
+  // Se lo scaricamento si inceppa, si ripiega sul filmato in diretta.
   const [src, setSrc] = useState(null)
   const [pct, setPct] = useState(0)
-  const [errore, setErrore] = useState(false)
-  const verticaleIniziale = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(orientation: portrait)').matches
+  const [fermo, setFermo] = useState(false)   // il telefono non l'ha fatto partire da solo
+  const video = useRef(null)
+  const verticale = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(orientation: portrait)').matches
+  const indirizzo = verticale ? '/presentazione-verticale.mp4' : '/presentazione-orizzontale.mp4'
   useEffect(() => {
     const ctrl = new AbortController()
-    let url = null
+    let url = null, cane = null
+    const ripiega = () => { ctrl.abort(); setSrc(indirizzo) }
+    const sorveglia = () => { clearTimeout(cane); cane = setTimeout(ripiega, 8000) }
     ;(async () => {
       try {
-        const res = await fetch(verticaleIniziale ? '/presentazione-verticale.mp4' : '/presentazione-orizzontale.mp4', { signal: ctrl.signal })
-        if (!res.ok) throw new Error()
+        sorveglia()
+        const res = await fetch(indirizzo, { signal: ctrl.signal })
+        if (!res.ok || !res.body) throw new Error()
         const tot = Number(res.headers.get('content-length')) || 0
         const lettore = res.body.getReader()
         const pezzi = []
@@ -305,22 +311,32 @@ function Presentazione({ chiudi }) {
         for (;;) {
           const { done, value } = await lettore.read()
           if (done) break
+          sorveglia()
           pezzi.push(value); letti += value.length
           if (tot) setPct(Math.min(99, Math.round(letti * 100 / tot)))
         }
+        clearTimeout(cane)
         url = URL.createObjectURL(new Blob(pezzi, { type: 'video/mp4' }))
         setSrc(url)
-      } catch (e) { if (!ctrl.signal.aborted) setErrore(true) }
+      } catch (e) { clearTimeout(cane); if (!ctrl.signal.aborted) setSrc(indirizzo) }
     })()
-    return () => { ctrl.abort(); if (url) URL.revokeObjectURL(url) }
+    return () => { clearTimeout(cane); ctrl.abort(); if (url) URL.revokeObjectURL(url) }
   }, [])
-  const verticale = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(orientation: portrait)').matches
+  // Si avvia da sé; se il telefono lo impedisce, compare un pulsante per avviarlo
+  useEffect(() => {
+    const v = video.current
+    if (!v || !src) return
+    const p = v.play()
+    if (p && p.catch) p.catch(() => setFermo(true))
+  }, [src])
+  const avvia = (e) => { e.stopPropagation(); setFermo(false); video.current?.play()?.catch(() => setFermo(true)) }
   // fuori dalla cornice dell'app, che altrimenti la rimpicciolirebbe
   return createPortal(
     <div role="dialog" aria-label="Presentazione" onClick={chiudi} style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      {!src && <div style={{ color: '#D4AF37', fontStyle: 'italic', textAlign: 'center' }}>{errore ? 'Il filmato non si carica: tocca ✕ e riprova.' : `Caricamento del filmato… ${pct}%`}</div>}
-      {src && <video src={src} autoPlay controls playsInline onEnded={chiudi} onClick={e => e.stopPropagation()}
+      {!src && <div style={{ color: '#D4AF37', fontStyle: 'italic', textAlign: 'center' }}>{`Caricamento del filmato… ${pct}%`}</div>}
+      {src && <video ref={video} src={src} controls playsInline preload="auto" onEnded={chiudi} onClick={e => e.stopPropagation()} onPlaying={() => setFermo(false)}
         style={{ maxWidth: '100vw', maxHeight: '100vh', width: verticale ? 'auto' : '100%', height: verticale ? '100%' : 'auto', background: '#000' }} />}
+      {src && fermo && <button onClick={avvia} style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', background: 'rgba(0,0,0,0.7)', border: '2px solid #D4AF37', color: '#D4AF37', fontSize: 20, padding: '14px 28px', borderRadius: 6, cursor: 'pointer' }}>▶ Avvia</button>}
       <button onClick={chiudi} aria-label="Chiudi la presentazione" style={{ position: 'fixed', top: 12, right: 12, width: 44, height: 44, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.5)', background: 'rgba(0,0,0,0.6)', color: 'white', fontSize: 20, cursor: 'pointer' }}>✕</button>
     </div>,
     document.body
