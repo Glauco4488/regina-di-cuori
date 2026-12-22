@@ -585,16 +585,25 @@ export default function App() {
   };
 
   // Completa istantaneamente l'animazione del testo in corso (se presente)
+  // Il pezzo pronunciato è una parte della battuta: «mostrati» conta dall'inizio della battuta intera
+  const fineMostrata = (contenuto, pezzo, da, chars) => {
+    const c = typeof contenuto === "string" ? contenuto : "";
+    let base = c.indexOf(pezzo, Math.max(0, da - 8));
+    if (base < 0) base = c.indexOf(pezzo);
+    if (base < 0) base = da;
+    return base + chars;
+  };
+
   const finishActiveReveal = () => {
     if (revealIntervalRef.current) {
       clearInterval(revealIntervalRef.current);
       revealIntervalRef.current = null;
     }
     if (revealTargetRef.current) {
-      const { index, text } = revealTargetRef.current;
+      const { index, text, da } = revealTargetRef.current;
       setMessages(prev => {
         const copy = [...prev];
-        if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(text, text.length), mostrati: text.length };
+        if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(text, text.length), mostrati: fineMostrata(copy[index].content, text, da, text.length) };
         return copy;
       });
       revealTargetRef.current = null;
@@ -603,10 +612,10 @@ export default function App() {
 
   // Il testo scorre insieme alla voce: con i tempi di ElevenLabs parola per parola,
   // altrimenti in proporzione alla durata. Si mostra sempre fino alla fine della parola in corso.
-  const revealText = (index, fullText, durationMs, fine = []) => {
+  const revealText = (index, fullText, durationMs, fine = [], da = 0) => {
     finishActiveReveal();
     if (!fullText) return;
-    revealTargetRef.current = { index, text: fullText };
+    revealTargetRef.current = { index, text: fullText, da };
     const start = performance.now();
     const total = fullText.length;
     const conTempi = fine.length > 0;
@@ -628,7 +637,7 @@ export default function App() {
         ultimo = chars;
         setMessages(prev => {
           const copy = [...prev];
-          if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(fullText, chars), mostrati: chars };
+          if (copy[index]) copy[index] = { ...copy[index], displayContent: fraseInCorso(fullText, chars), mostrati: fineMostrata(copy[index].content, fullText, da, chars) };
           return copy;
         });
       }
@@ -970,7 +979,7 @@ export default function App() {
       const testo = attesa.trim();
       attesa = "";
       if (!testo || !valida()) return;
-      pezzi.push({ testo, audio: fetchAudio(testo, prima.trim()) });
+      pezzi.push({ testo, da: prima.length, audio: fetchAudio(testo, prima.trim()) });
       prima += testo + " ";
       avanza();
     };
@@ -986,11 +995,11 @@ export default function App() {
         if (!valida()) return;
         const prossimo = () => { inCorso = false; avanza(); };
         if (a && playBuffer(a.buffer, () => { finishActiveReveal(); prossimo(); })) {
-          revealText(index, p.testo, a.buffer.duration * 1000, a.fine);
+          revealText(index, p.testo, a.buffer.duration * 1000, a.fine, p.da);
         } else {
           // Senza voce il dialogo continua: il testo scorre e poi si va avanti
           const durationMs = Math.max(1500, p.testo.length * 45);
-          revealText(index, p.testo, durationMs);
+          revealText(index, p.testo, durationMs, [], p.da);
           resumeTimerRef.current = setTimeout(() => { if (valida()) prossimo(); }, durationMs + 300);
         }
       });
