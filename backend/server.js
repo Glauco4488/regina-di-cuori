@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const Anthropic = require("@anthropic-ai/sdk");
 const { smaschera } = require("./smascheramento");
+const { TERMINI, correggiTermini } = require("./ascolto");
 
 const app = express();
 app.use(cors());
@@ -536,8 +537,8 @@ app.post("/api/smascheramento", async (req, res) => {
   }
 });
 
-// Trascrizione della voce del suddito con ElevenLabs Scribe (circa 0,20 $ per ora di audio:
-// un turno di mezzo minuto costa meno di due millesimi di dollaro). L'audio arriva
+// Trascrizione della voce del suddito con ElevenLabs Scribe (circa 0,20 $ per ora di audio, più il 20% per i termini suggeriti:
+// un turno di mezzo minuto costa circa due millesimi di dollaro). L'audio arriva
 // così com'è dal registratore del browser e non viene salvato da nessuna parte.
 const MODELLI_TRASCRIZIONE = ["scribe_v3", "scribe_v2"];
 
@@ -548,11 +549,15 @@ app.post("/api/trascrivi", express.raw({ type: () => true, limit: "15mb" }), asy
   const estensione = tipo.includes("mp4") ? "m4a" : tipo.includes("ogg") ? "ogg" : "webm";
   try {
     const t0 = Date.now();
-    for (const modello of MODELLI_TRASCRIZIONE) {
+    // Prima con i termini filosofici suggeriti; se ElevenLabs li rifiuta, senza
+    const tentativi = MODELLI_TRASCRIZIONE.map(modello => ({ modello, termini: TERMINI }));
+    while (tentativi.length) {
+      const { modello, termini } = tentativi.shift();
       const modulo = new FormData();
       modulo.append("model_id", modello);
       modulo.append("language_code", "it");
       modulo.append("tag_audio_events", "false");
+      for (const t of termini) modulo.append("keyterms", t);
       modulo.append("file", new Blob([audio], { type: tipo }), `voce.${estensione}`);
       const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
         method: "POST",
@@ -561,12 +566,16 @@ app.post("/api/trascrivi", express.raw({ type: () => true, limit: "15mb" }), asy
       });
       if (r.ok) {
         const dati = await r.json();
-        const testo = String(dati.text || "").replace(/\s+/g, " ").trim();
+        const testo = correggiTermini(String(dati.text || "").replace(/\s+/g, " ").trim());
         console.log(`Trascrizione (${modello}): ${Math.round(audio.length / 1024)} KB, ${testo.length} caratteri, ${Date.now() - t0} ms`);
         return res.json({ testo });
       }
       const dettaglio = await r.text().catch(() => "");
       console.error(`Errore trascrizione ${modello}:`, r.status, dettaglio.slice(0, 300));
+      if ((r.status === 400 || r.status === 422) && termini.length && /keyterm/i.test(dettaglio)) {
+        tentativi.unshift({ modello, termini: [] });
+        continue;
+      }
       // un modello non riconosciuto: si prova il successivo; ogni altro errore si ferma qui
       if (!(r.status === 400 || r.status === 422) || !/model/i.test(dettaglio)) {
         return res.status(502).json({ error: `trascrizione non riuscita (${r.status})` });
