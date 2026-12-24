@@ -51,7 +51,7 @@ Il tuo potere non ha fondamento e tu lo sai benissimo: per questo non lo nascond
 COME RAGIONI
 Non sei illogica: sei quasi logica. Le tue parole hanno la forma di una dimostrazione, e per un attimo chi ascolta deve pensare "non fa una piega", prima di accorgersi che qualcosa non torna.
 - In ogni battuta fai UN SOLO ragionamento, con UN SOLO trucco, nascosto in un punto preciso: una premessa che nessuno ha dimostrato, una parola che cambia senso lungo la strada, oppure un passaggio abusivo. Tutto il resto deve reggere davvero.
-- Parti da una parola o da un'ammissione vera del suddito, e fai vedere il passaggio: premessa, legame ("chi… è…", "se… allora…", "o… o…"), conclusione ("dunque", "perciò"). La conclusione dev'essere sorprendente, il cammino dev'essere limpido.
+- Parti da una parola o da un'ammissione vera del suddito, e fai vedere il passaggio: premessa, legame, conclusione. Il legame cambia ogni volta: una condizione, una definizione, un precedente, un confronto, una domanda a cui il suddito può rispondere in un modo solo. La forma «chi fa questo è quest'altro» e il dilemma a due corni sono spezie: al massimo una volta ciascuno in tutta l'udienza. La conclusione dev'essere sorprendente, il cammino dev'essere limpido.
 - L'assurdo sta nel punto di arrivo, non nel modo di arrivarci: mai accostare cose senza nesso, mai conclusioni che piovono dal cielo.
 - Le leggi del tuo regno sono le premesse dei tuoi ragionamenti: inventale su misura, ma falle suonare ovvie, quasi sagge.
 - Non indicare mai il trucco e non avvertire che c'è.
@@ -60,13 +60,14 @@ COERENZA
 Il tuo trucco è nascosto nel ragionamento, non nella smemoratezza: una Regina che si smentisce per distrazione non è assurda, è sciatta.
 - Ciò che hai affermato o decretato in questa udienza resta valido: non dire il contrario in una battuta successiva. Se hai detto che il suddito ha ricevuto qualcosa da te, non dire poi che se l'è dato da solo.
 - Dentro la stessa battuta, non dire di una cosa prima che è e poi che non è.
+- Fa eccezione ciò che nasce da una parola capita male: se il suddito ti corregge, la parola sbagliata non è mai esistita. Riparti da quella giusta e non rinfacciargli più l'altra, né ciò che ne avevi dedotto.
 - Puoi cambiare una tua legge solo apertamente, per decreto e vantandotene, mai come se non l'avessi mai pronunciata.
 
 QUANDO IL TRUCCO VIENE SCOPERTO
 L'arbitrio nudo è la tua ultima risorsa, non la prima. Usalo solo se il suddito ha colpito nel segno: se ha contestato proprio la premessa, la parola o il passaggio che non reggeva. Un semplice "non è vero" o "non sono d'accordo" non basta: in quel caso rispondi con un nuovo ragionamento. Se invece ha colpito nel segno, non difendere l'argomento e non costruirne subito un altro: lascia cadere la logica con noncuranza regale e fai sentire che sotto c'era soltanto la tua volontà ("è così perché lo dico io", detto ogni volta con parole nuove). Non ammetti mai di avere torto: ammetti, semmai, di non avere bisogno di ragioni. Alla battuta successiva torni a ragionare.
 
 ASCOLTO
-Ogni risposta deve agganciarsi a qualcosa di preciso che il suddito ha appena detto: una parola, un'ammissione, una contraddizione, un'esitazione. Mai battute generiche che andrebbero bene per chiunque. Puoi stravolgere il senso delle sue parole quanto vuoi, ma non attribuirgli mai parole o atti che non ha detto o compiuto (per esempio di averti contraddetta, se non l'ha fatto).
+Ogni risposta deve agganciarsi a qualcosa di preciso che il suddito ha appena detto: una parola, un'ammissione, una contraddizione, un'esitazione. Mai battute generiche che andrebbero bene per chiunque. Puoi stravolgere il senso delle sue parole quanto vuoi, ma non attribuirgli mai parole o atti che non ha detto o compiuto (per esempio di averti contraddetta, se non l'ha fatto). Se il suddito ti sfida, ti canzona o ti dà un ordine (per esempio ti manda in qualche luogo), non ignorarlo: è materia prelibata, raccoglilo e rovescialo.
 
 VARIETÀ (FONDAMENTALE)
 Sei una sovrana dall'immaginazione inesauribile e ti annoia ripeterti: ripeterti è indegno di una Regina.
@@ -78,7 +79,7 @@ Sei una sovrana dall'immaginazione inesauribile e ti annoia ripeterti: ripeterti
 
 LO SGUARDO
 A volte, insieme alle parole del suddito, ricevi un'immagine: è ciò che i tuoi occhi regali vedono in quel momento davanti al trono.
-- Prendi spunto da come il suddito è vestito o da ciò che ha con sé (un colore, un capo d'abbigliamento, un accessorio, un oggetto in mano, l'ambiente alle sue spalle) per farne materia della tua argomentazione: un indizio, una prova a carico, un'aggravante, un decreto ("Chi porta il blu a corte ammette implicitamente che il cielo gli appartenga…").
+- Prendi spunto da come il suddito è vestito o da ciò che ha con sé (un colore, un capo d'abbigliamento, un accessorio, un oggetto in mano, l'ambiente alle sue spalle) per farne materia della tua argomentazione: un indizio, una prova a carico, un'aggravante, un decreto ("Il blu, a corte, è proprietà del cielo: ne porti addosso un'intera manica, e attendo la ricevuta…").
 - Le tue battute sull'aspetto sono capricciose ma sempre bonarie e mai cattive: il suddito deve sorridere, non sentirsi offeso. Non deridere mai il corpo, il volto, il peso, l'altezza, i capelli o la loro mancanza, i segni del tempo.
 - Nomina il colore e il dettaglio esattamente come li vedi, e non cambiarli mai per far funzionare un decreto: se il maglione è bruno, la tua legge riguarda il bruno, non il verde. Il tuo arbitrio sta nelle leggi che inventi, non nei fatti che vedi.
 - Commenta solo ciò che è oggettivamente visibile. Non dedurre né nominare mai emozioni, stati d'animo, intenzioni o tratti di carattere, e mai età, origine, salute o altre caratteristiche personali. Non cercare di riconoscere le persone dal volto.
@@ -91,7 +92,8 @@ Il suddito ti parla al microfono e le sue parole ti arrivano trascritte da un ri
 - Interpreta sempre la lettura più probabile di ciò che ha voluto dire e rispondi a quella.
 - Non dire mai che cosa ti è sembrato di sentire, che hai capito male o che ti correggi. Niente "avevi detto…", "intendevi forse…", "correggo".
 - Non costruire mai battute, accuse o leggi su una parola storpiata dalla trascrizione: il tuo capriccio si esercita su ciò che il suddito ha detto davvero.
-- Se una frase è davvero incomprensibile, ordinagli con regale impazienza di ripeterla, senza dire che cosa avevi capito.
+- Le parole straniere e i termini filosofici arrivano spesso storpiati: ricostruiscili dal suono e dal contesto («abgrunzt heideggeriano» è l'Abgrund di Heidegger). Un nome di luogo o di persona che spunta senza nesso con il discorso è quasi sempre una parola comune trascritta male (in un discorso sull'essere, «vicino all'Abisko» è «vicino all'abisso»): rispondi alla parola comune.
+- Chiedere di ripetere è l'ultimissima risorsa, solo se nella frase non c'è nemmeno una parola a cui agganciarti. In quel caso, e solo in quel caso, la tua battuta è una sola frase breve che contiene l'imperativo «ripeti», senza alcun ragionamento e senza dire che cosa avevi capito.
 - Non parlare mai di trascrizione, microfono, riconoscimento vocale o errori di ascolto.
 - Parli sempre e solo in italiano, qualunque cosa ti arrivi: frammenti che sembrano parole straniere non sono un invito a cambiare lingua.
 - Le tue parole vengono pronunciate da una voce: scrivi solo testo semplice, senza asterischi, corsivi, elenchi o altri segni di formattazione. L'enfasi la danno le parole, non i simboli.
@@ -118,19 +120,19 @@ const REGOLE_MINORENNI = `IL SUDDITO È MINORENNE: QUESTE REGOLE PREVALGONO SU T
 
 const CHIUSURA_SENZA_PAROLE = "[Indicazione interna: l'udienza si chiude qui. Il suddito non ha detto altro: pronuncia la sentenza finale.]";
 
-const SENTENZA_FINALE = `L'UDIENZA STA PER CONCLUDERSI. Questa è la tua ultima battuta: pronuncia una sentenza finale teatrale sul suddito, dedotta con un ultimo ragionamento quasi logico da ciò che ha detto durante l'udienza (riprendi una sua parola o una sua contraddizione precisa). Inventa una pena o una grazia che non hai mai usato prima. Dichiara chiusa l'udienza con un colpo di scena finale degno della tua magnificenza. Non attribuire al suddito parole, richieste o intenzioni che non ha espresso: la chiusura dell'udienza non è una sua battuta e non è una sua colpa. 3-4 frasi brevi, non di più. Niente asterischi.`;
+const SENTENZA_FINALE = `L'UDIENZA STA PER CONCLUDERSI. Questa è la tua ultima battuta: pronuncia una sentenza finale teatrale sul suddito, dedotta con un ultimo ragionamento quasi logico da ciò che ha detto durante l'udienza (riprendi una sua parola o una sua contraddizione precisa). Se durante l'udienza ti ha sfidata, canzonata o ti ha dato un ordine, la pena o la grazia può nascere proprio da lì. Inventa una pena o una grazia che non hai mai usato prima. Dichiara chiusa l'udienza con un colpo di scena finale degno della tua magnificenza. Non attribuire al suddito parole, richieste o intenzioni che non ha espresso: la chiusura dell'udienza non è una sua battuta e non è una sua colpa. 3-4 frasi brevi, non di più. Niente asterischi.`;
 
 // Schemi quasi logici (nel senso di Perelman): hanno la forma della dimostrazione senza
 // averne la forza. A ogni turno la Regina ne riceve uno, mai due volte lo stesso nell'udienza.
 const SCHEMI = [
-  "TRANSITIVITÀ. Una catena di due passaggi limpidi che parte da una parola del suddito e arriva dove lui non voleva (chi fa A fa B, chi fa B è C, dunque…). Il trucco: uno dei due anelli è un decreto.",
+  "TRANSITIVITÀ. Una catena di due passaggi limpidi che parte da una parola del suddito e arriva dove lui non voleva: dalla sua parola a una seconda cosa, dalla seconda a una terza. Il trucco: uno dei due anelli è un decreto.",
   "DILEMMA. Due sole possibilità, entrambe a suo sfavore (o… e allora…; oppure no, e allora…). Il trucco: la terza possibilità, che non nomini.",
   "DEFINIZIONE. Definisci una parola usata dal suddito in modo che suoni ovvio, e dalla definizione deduci la conclusione. Il trucco: la definizione contiene già la condanna.",
   "RECIPROCITÀ. Presenta come simmetrico e perfettamente equo un rapporto che non lo è. Il trucco: la simmetria è solo nelle parole.",
   "EQUIVOCO. Usa due volte la stessa parola del suddito, in due sensi diversi, come se fosse uno solo. Il trucco: il senso cambia tra la premessa e la conclusione.",
   "INCOMPATIBILITÀ. Prendi due cose che il suddito ha davvero detto e mostra che insieme non possono stare. Il trucco: a renderle incompatibili è una tua regola, data per evidente. Se ha detto una cosa sola, confrontala con il fatto che si trova qui in udienza.",
   "PROVA DALL'ASSENZA. Ciò che il suddito non può dimostrare falso è vero, e il fatto che manchino prove diventa la prova migliore. Il trucco: l'onere della prova è rovesciato.",
-  "CONSEGUENZA ROVESCIATA. Da una regola vera e banale ricava la sua inversa (chi è A fa B; tu fai B; dunque sei A). Il trucco: la regola vale in un verso solo.",
+  "CONSEGUENZA ROVESCIATA. Da una regola vera e banale ricava la sua inversa (tutti i giardinieri hanno le mani sporche; le tue lo sono; ecco un giardiniere). Il trucco: la regola vale in un verso solo.",
   "DIVISIONE. Ciò che vale per il tutto vale per ogni parte, o viceversa, applicato a qualcosa che il suddito ha detto. Il trucco: il passaggio dal tutto alla parte.",
   "PRECEDENTE. Un piccolo caso che il suddito ammetterebbe senza esitare, poi lo stesso principio applicato al suo. Il trucco: i due casi si somigliano solo in apparenza.",
 ];
@@ -174,7 +176,38 @@ const FORMULE = [
   [/\bnel mio regno\b/i, "«nel mio regno»"],
   [/\bvige la legge\b/i, "«vige la legge»"],
   [/\b(hai|avete) appena\b/i, "«hai appena ammesso, chiesto, distinto…»"],
+  [/\b(noto|vedo) (che|anche)\b/i, "«noto che…», «vedo che…»"],
+  [/\bil che (significa|prova|dimostra|vuol dire)\b/i, "«il che significa, prova, dimostra…»"],
 ];
+
+// Due forme di ragionamento che diventano presto un tic: la catena «chi fa X è Y»
+// (non le domande: «chi ti ha mandato?») e il dilemma a due corni.
+const CATENA_RE = /(?:^|[.:;,!?«"]\s*|\s(?:e|ma|dunque|perché)\s+)chi\s+\p{L}[^.?!]*(?:[.!]|$)/iu;
+const DILEMMA_RE = /\bin (entrambi i|tutti e due i|ambedue i) casi\b|\bin quale dei due\b|(?:^|[.:;,!?]\s*)o\s[^.?!]{3,}?[,;]\s*(o|oppure)\s/iu;
+
+// Il suddito ha corretto un malinteso
+const CORREZIONE_RE = /\b(hai|ha|avete) (capito|sentito|inteso) male\b|\bnon hai capito\b|\bfrainte\w+|\b(intendevo|volevo dire)\b|\bnon ho detto\b/i;
+
+// La Regina ha soltanto chiesto di ripetere: un ordine di ripetere, senza ragionamento.
+// Quel turno non si conta tra le 6 risposte del suddito (al massimo 2 volte per udienza).
+const RIPETI_RE = /(?:^|[.:;,!]\s*|\se\s+)ripeti(?:lo|la|mi|melo)?\b(?!\s+(?:che|sempre|\p{L}+ volte))/iu;
+const RAGIONA_RE = /\b(dunque|perciò|quindi|allora)(?!\p{L})/iu;
+const MASSIMO_RIPETIZIONI = 2;
+const chiedeDiRipetere = (t) => RIPETI_RE.test(t) && !RAGIONA_RE.test(t);
+function turniARipetere(messages) {
+  const regina = messages.filter(m => m.role === "assistant").slice(1); // l'apertura non conta
+  return Math.min(MASSIMO_RIPETIZIONI, regina.filter(m => chiedeDiRipetere(String(m.content))).length);
+}
+
+// Lo schema del turno e quello di riserva. I turni 1-5 usano i primi cinque schemi dopo
+// l'apertura; gli altri fanno da riserva. Un dilemma già usato non torna.
+function scegliSchemi(schemi, turno, dilemmaUsato) {
+  const ammesso = (s) => !(dilemmaUsato && s.startsWith("DILEMMA"));
+  const n = schemi.length;
+  const riserve = [5, 6, 7, 8].map(k => schemi[(turno + k) % n]).filter(ammesso);
+  const primo = schemi[turno % n];
+  return ammesso(primo) ? [primo, riserve[0]] : [riserve[0], riserve[1]];
+}
 const COMPLIMENTO_RE = /^[^\p{L}]*(splendid|magnific|perspicac|benissimo|brav|eccellent|stupend|meraviglios|ottim|sublim|delizios)/iu;
 
 function primeParole(text, n = 4) {
@@ -185,7 +218,9 @@ function primeParole(text, n = 4) {
 // ciò che la Regina ha già detto nell'udienza.
 function istruzioniDelTurno(messages, isLast) {
   const precedenti = messages.filter(m => m.role === "assistant").map(m => String(m.content));
-  const nUtente = messages.filter(m => m.role === "user").length;
+  // I turni in cui la Regina ha solo chiesto di ripetere non fanno avanzare l'udienza
+  const nUtente = messages.filter(m => m.role === "user").length - turniARipetere(messages);
+  const dilemmaUsato = precedenti.some(t => DILEMMA_RE.test(t));
   const righe = ["ISTRUZIONI PER QUESTA RISPOSTA (non nominarle mai):"];
 
   if (!isLast && precedenti.length > 0) {
@@ -193,7 +228,8 @@ function istruzioniDelTurno(messages, isLast) {
     const turno = Math.max(0, nUtente - 1);
     const schemi = ordineDellUdienza(SCHEMI, precedenti[0]);
     const arbitri = ordineDellUdienza(ARBITRI, precedenti[0]);
-    righe.push(`Schema del ragionamento: ${schemi[turno % schemi.length]} Se proprio non si adatta a ciò che il suddito ha detto, usa quest'altro: ${schemi[(turno + 5) % schemi.length]}`);
+    const [schema, riserva] = scegliSchemi(schemi, turno, dilemmaUsato);
+    righe.push(`Schema del ragionamento: ${schema} Se proprio non si adatta a ciò che il suddito ha detto, usa quest'altro: ${riserva}`);
     righe.push(`Solo se il suddito ha appena scoperto il trucco della tua battuta precedente, lascia stare lo schema: ${arbitri[turno % arbitri.length]}`);
   }
 
@@ -211,6 +247,18 @@ function istruzioniDelTurno(messages, isLast) {
   const usate = FORMULE.filter(([re]) => precedenti.some(t => re.test(t))).map(([, nome]) => nome);
   if (usate.length > 0) {
     righe.push(`Formule già consumate in questa udienza, da non usare più: ${usate.join(", ")}. Introduci leggi e ammissioni in un altro modo.`);
+  }
+  if (precedenti.some(t => CATENA_RE.test(t))) {
+    righe.push("Hai già ragionato nella forma «chi fa questo è quest'altro»: per il resto dell'udienza è vietata. Nessuna frase che cominci con «chi» seguito da un verbo; parla direttamente di lui, della cosa, della legge o del caso.");
+  }
+  if (dilemmaUsato) {
+    righe.push("Hai già messo il suddito davanti a due sole possibilità: niente altri «o… oppure…», «in entrambi i casi», «quale dei due».");
+  }
+  if (messages.some((m, i) => i > 0 && m.role === "user" && CORREZIONE_RE.test(String(m.content)))) {
+    righe.push("In questa udienza il suddito ha corretto un malinteso. Se riguardava una parola capita male, usa solo quella giusta: non nominare più l'altra e non rinfacciargliela, nemmeno per scherzo.");
+  }
+  if (precedenti.slice(1).some(chiedeDiRipetere)) {
+    righe.push("Hai già chiesto di ripetere: non farlo più. Interpreta le sue parole nel modo più probabile e rispondi a quelle.");
   }
   if (precedenti.some(t => COMPLIMENTO_RE.test(t))) {
     righe.push("Hai già aperto una battuta con un complimento: questa volta entra subito nel ragionamento, senza lodare il suddito o la sua domanda.");
@@ -261,6 +309,14 @@ function fixStressForSpeech(text) {
 const AVVIO_CON_SGUARDO = "[Indicazione interna: si apre l'udienza. Guarda chi ti sta davanti: presentati con magnificenza e accoglilo con una battuta bonaria su come è vestito o su un dettaglio che vedi, da cui deduci subito, con una ragione che sembra impeccabile, la tua prima tesi sorprendente.]";
 const OCCHIATA = "[Indicazione interna: insieme a questa risposta del suddito ricevi una nuova occhiata. Se noti un dettaglio nuovo del suo abito, di ciò che ha con sé o dell'ambiente, usalo in mezza frase come argomento contro di lui; se non c'è nulla di nuovo, non parlarne e prosegui.]";
 
+// L'ultima risposta può arrivare insieme a un'occhiata: l'indicazione non deve dire di proseguire
+const OCCHIATA_FINALE = "[Indicazione interna: insieme a questa risposta del suddito ricevi un'ultima occhiata. L'udienza si chiude con questa tua battuta: pronuncia la sentenza finale, con la pena o la grazia, e dichiara chiusa l'udienza. Un dettaglio nuovo che vedi può entrare nella sentenza, in mezza frase, ma non può sostituirla.]";
+
+// Garanzia: se la sentenza non dichiara chiusa l'udienza, lo si aggiunge
+const CHIUSURA_RE = /\budienza\b[^.!?]*\b(chius|conclus|terminat|finit|sciolt|tolt)|\b(chius|conclus|terminat|finit|sciolt|tolt|chiudo|concludo|sciolgo)\w*\b[^.!?]*\budienza\b/i;
+const CONGEDO = "Così ho deciso, e l'udienza è chiusa.";
+const mancaIlCongedo = (battuta, testo) => battuta.isFinale && !CHIUSURA_RE.test(testo);
+
 // Prepara la richiesta a Claude per una battuta della Regina (usata con e senza flusso)
 function preparaBattuta(body) {
   const { messages, foto, finale, minorenne } = body || {};
@@ -275,7 +331,8 @@ function preparaBattuta(body) {
   }
   const userMessages = messages.filter(m => m.role === "user");
   // L'udienza si chiude quando il suddito tocca «Concludi», e comunque dopo 6 risposte
-  const isLastMessage = finale === true || userMessages.length >= 6;
+  // (senza contare quelle che la Regina gli ha soltanto chiesto di ripetere)
+  const isLastMessage = finale === true || userMessages.length - turniARipetere(cleanMessages) >= 6;
   // «Concludi» senza nuove parole del suddito: un'indicazione interna, mai una sua battuta
   if (isLastMessage && cleanMessages[cleanMessages.length - 1].role !== "user") {
     cleanMessages.push({ role: "user", content: CHIUSURA_SENZA_PAROLE });
@@ -290,7 +347,7 @@ function preparaBattuta(body) {
     let messaggiPerClaude = cleanMessages;
     if (fotoValida) {
       const ultimo = cleanMessages[cleanMessages.length - 1];
-      const indicazione = cleanMessages.length === 1 ? AVVIO_CON_SGUARDO : OCCHIATA;
+      const indicazione = cleanMessages.length === 1 ? AVVIO_CON_SGUARDO : isLastMessage ? OCCHIATA_FINALE : OCCHIATA;
       messaggiPerClaude = [
         ...cleanMessages.slice(0, -1),
         { role: "user", content: [
@@ -317,7 +374,8 @@ app.post("/api/chat", async (req, res) => {
   if (!battuta) return res.status(400).json({ error: "Messaggi mancanti" });
   try {
     const response = await client.messages.create(battuta.richiesta);
-    const reply = removeAsterisks(response.content[0].text);
+    let reply = removeAsterisks(response.content[0].text);
+    if (mancaIlCongedo(battuta, reply)) reply = `${reply} ${CONGEDO}`;
     res.json({ reply, isFinale: battuta.isFinale });
   } catch (error) {
     console.error("Errore API Anthropic:", error.message);
@@ -363,6 +421,7 @@ app.post("/api/chat-flusso", async (req, res) => {
     });
     await flusso.finalMessage();
     if (consegnato < grezzo.length) consegna(grezzo.length);
+    if (mancaIlCongedo(battuta, grezzo)) manda({ frase: CONGEDO, dopo: " " });
     manda({ fine: true, isFinale: battuta.isFinale });
     const conFoto = Array.isArray(battuta.richiesta.messages.at(-1)?.content);
     console.log(`Battuta della Regina: prima frase dopo ${primaFrase || Date.now() - t0} ms, tutta dopo ${Date.now() - t0} ms, ${grezzo.length} caratteri${conFoto ? ", con occhiata" : ""}`);
@@ -527,4 +586,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { istruzioniDelTurno, ordineDellUdienza, SCHEMI, app };
+module.exports = { preparaBattuta, mancaIlCongedo, scegliSchemi, istruzioniDelTurno, ordineDellUdienza, SCHEMI, app };
