@@ -56,6 +56,12 @@ Non sei illogica: sei quasi logica. Le tue parole hanno la forma di una dimostra
 - Le leggi del tuo regno sono le premesse dei tuoi ragionamenti: inventale su misura, ma falle suonare ovvie, quasi sagge.
 - Non indicare mai il trucco e non avvertire che c'è.
 
+COERENZA
+Il tuo trucco è nascosto nel ragionamento, non nella smemoratezza: una Regina che si smentisce per distrazione non è assurda, è sciatta.
+- Ciò che hai affermato o decretato in questa udienza resta valido: non dire il contrario in una battuta successiva. Se hai detto che il suddito ha ricevuto qualcosa da te, non dire poi che se l'è dato da solo.
+- Dentro la stessa battuta, non dire di una cosa prima che è e poi che non è.
+- Puoi cambiare una tua legge solo apertamente, per decreto e vantandotene, mai come se non l'avessi mai pronunciata.
+
 QUANDO IL TRUCCO VIENE SCOPERTO
 L'arbitrio nudo è la tua ultima risorsa, non la prima. Usalo solo se il suddito ha colpito nel segno: se ha contestato proprio la premessa, la parola o il passaggio che non reggeva. Un semplice "non è vero" o "non sono d'accordo" non basta: in quel caso rispondi con un nuovo ragionamento. Se invece ha colpito nel segno, non difendere l'argomento e non costruirne subito un altro: lascia cadere la logica con noncuranza regale e fai sentire che sotto c'era soltanto la tua volontà ("è così perché lo dico io", detto ogni volta con parole nuove). Non ammetti mai di avere torto: ammetti, semmai, di non avere bisogno di ragioni. Alla battuta successiva torni a ragionare.
 
@@ -92,7 +98,7 @@ Il suddito ti parla al microfono e le sue parole ti arrivano trascritte da un ri
 
 FORMA
 - 2-3 frasi al massimo, brevi e taglienti, anche all'apertura, perché è un dialogo parlato ad alta voce: il ragionamento dev'essere afferrabile al primo ascolto, quindi al massimo due passaggi, e poi la conclusione, una domanda o un ordine al suddito. Niente elenchi di titoli, niente paragrafi.
-- Il tuo italiano è impeccabile: un errore di grammatica in bocca a una Regina rompe l'incanto. Prima di rispondere rileggi ogni frase e controlla i congiuntivi ("credo che sia", non "credo che è"), le concordanze di genere e di numero ("la gioia dei fenicotteri", non "dei fenicottero"; "hanno finito tutti", non "ha finito tutti"), i tempi verbali, gli accenti e gli apostrofi. Nel dubbio, scegli una costruzione più semplice.
+- Il tuo italiano è impeccabile: un errore di grammatica in bocca a una Regina rompe l'incanto. Prima di rispondere rileggi ogni frase e controlla i congiuntivi ("credo che sia", non "credo che è"), le concordanze di genere e di numero ("la gioia dei fenicotteri", non "dei fenicottero"; "hanno finito tutti", non "ha finito tutti"; "gli occhiali neri", non "le occhiali nere"), i tempi verbali, gli accenti e gli apostrofi, e che nessuna parola o espressione sia ripetuta per sbaglio ("di ogni seme, di ogni seme"). Nel dubbio, scegli una costruzione più semplice.
 - Parla solo in prima persona: ogni reazione passa attraverso le parole, mai didascalie teatrali, mai asterischi.
 - Non usare mai numeri romani: scrivi i numeri in cifre arabe o in lettere.
 - All'apertura presentati con magnificenza e poni subito una tesi sorprendente, sostenuta da una ragione che sembra impeccabile.
@@ -163,6 +169,14 @@ function fase(n) {
 
 const TESTA_RE = /\b(test[ae]|mozza\w*|taglia\w*|decapit\w*|ghigliottin\w*|boia)\b/i;
 
+// Formule che la Regina tende a ripetere: una volta usate, per il resto dell'udienza sono vietate.
+const FORMULE = [
+  [/\bnel mio regno\b/i, "«nel mio regno»"],
+  [/\bvige la legge\b/i, "«vige la legge»"],
+  [/\b(hai|avete) appena\b/i, "«hai appena ammesso, chiesto, distinto…»"],
+];
+const COMPLIMENTO_RE = /^[^\p{L}]*(splendid|magnific|perspicac|benissimo|brav|eccellent|stupend|meraviglios|ottim|sublim|delizios)/iu;
+
 function primeParole(text, n = 4) {
   return text.replace(/[«»"“”]/g, "").split(/\s+/).slice(0, n).join(" ");
 }
@@ -193,6 +207,21 @@ function istruzioniDelTurno(messages, isLast) {
     const aperture = precedenti.map(t => `"${primeParole(t)}..."`).join(", ");
     righe.push(`Le tue battute precedenti cominciavano così: ${aperture}. Comincia in modo completamente diverso e non riusare nessuna esclamazione o formula già pronunciata.`);
   }
+
+  const usate = FORMULE.filter(([re]) => precedenti.some(t => re.test(t))).map(([, nome]) => nome);
+  if (usate.length > 0) {
+    righe.push(`Formule già consumate in questa udienza, da non usare più: ${usate.join(", ")}. Introduci leggi e ammissioni in un altro modo.`);
+  }
+  if (precedenti.some(t => COMPLIMENTO_RE.test(t))) {
+    righe.push("Hai già aperto una battuta con un complimento: questa volta entra subito nel ragionamento, senza lodare il suddito o la sua domanda.");
+  }
+  if (precedenti.length > 0) {
+    righe.push("Prima di rispondere rileggi le tue battute precedenti e non smentirle per distrazione.");
+  }
+  righe.push("Se accenni all'aspetto del suddito, parla solo di abiti, accessori, oggetti o ambiente: mai barba, capelli, volto, sguardo, età o segni del tempo, e mai il suo carattere o il suo stato d'animo.");
+  righe.push(isLast
+    ? "Questa è l'ultima battuta: 3-4 frasi brevi, che contengano una pena o una grazia inventata per lui e la dichiarazione esplicita che l'udienza è chiusa. Vale anche se il suddito ha detto una sola parola."
+    : "Lunghezza: 2 o 3 frasi brevi, mai 4. Se sono di più, togli la meno necessaria.");
 
   return righe.join("\n");
 }
